@@ -1,8 +1,8 @@
 """Disposable, real Sonarr, Radarr and Prowlarr containers.
 
-Nothing is mounted from the host except the two stubs, and every container and
-network is removed afterwards. Titles are well-known public ones; their metadata comes from
-the same online services the applications always use.
+Nothing is mounted from the host except the two stubs and an empty staging folder, and every
+container and network is removed afterwards. Titles are well-known public ones; their metadata comes
+from the same online services the applications always use.
 """
 
 import os
@@ -54,7 +54,14 @@ def wait_until(check, what: str, seconds: float = 90):
 class RealApp:
     """A running application, with the write access tests need to set it up."""
 
-    def __init__(self, kind: str, network: str, run: str, jobs: tuple[str, str, str]):
+    def __init__(
+        self,
+        kind: str,
+        network: str,
+        run: str,
+        jobs: tuple[str, str, str],
+        staging: Path | None = None,
+    ):
         self.kind = kind
         self.api_key = secrets.token_hex(16)
         self.name = f"hv-{run}-{kind}"
@@ -72,6 +79,7 @@ class RealApp:
             "-e", f"{prefix}__AUTH__APIKEY={self.api_key}",
             "-e", f"{prefix}__AUTH__METHOD=External",
             "-e", f"{prefix}__SERVER__URLBASE={base}",
+            *(["-v", f"{staging}:/staging:ro"] if staging else []),
             IMAGES[kind],
         )  # fmt: skip
         self.root = f"http://{docker('port', self.name, str(PORTS[kind])).splitlines()[0]}"
@@ -236,8 +244,10 @@ def real_prowlarr(docker_run):
 
 
 @pytest.fixture(scope="session")
-def real_sonarr(docker_run):
+def real_sonarr(docker_run, tmp_path_factory):
     run, network = docker_run
+    staging = tmp_path_factory.mktemp("staging").resolve()
+    staging.chmod(0o755)
     app = RealApp(
         "sonarr", network, run,
         (
@@ -245,7 +255,9 @@ def real_sonarr(docker_run):
             "Firefly.S01E04.1080p.BluRay.x264-TEST",
             "Firefly.S01E05.1080p.BluRay.x264-TEST",
         ),
+        staging,
     )  # fmt: skip
+    app.staging = staging
     docker("exec", app.name, "sh", "-c", "mkdir -p /tv && chmod 777 /tv")
     app.call("POST", "rootfolder", json={"path": "/tv"})
     show = app.get("series/lookup", term=f"tvdb:{FIREFLY}")[0]

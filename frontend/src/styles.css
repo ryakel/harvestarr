@@ -180,6 +180,7 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 4px; }
 .button-primary:hover:not(:disabled) { background: #275fa5; }
 .button-danger:hover:not(:disabled) { background: #a92b2b; }
 .field { display: flex; flex-direction: column; gap: 5px; max-width: 520px; margin: 0 0 16px; padding: 0; border: 0; }
+small.muted + .field { margin-top: 14px; }
 .field > span, .field legend { font-weight: 500; color: var(--heading); }
 .field small { color: var(--muted); }
 .inline { display: flex; gap: 8px; }

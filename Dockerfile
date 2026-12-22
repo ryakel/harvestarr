@@ -17,6 +17,8 @@ RUN uv sync --locked --no-dev --no-editable
 FROM python:3.14-alpine
 # Fixes newer than the base image, and nothing here installs packages at run time.
 RUN apk upgrade --no-cache && pip uninstall -y --root-user-action=ignore pip
+# yt-dlp merges and checks videos with ffmpeg, and runs YouTube's scripts in Deno's sandbox.
+RUN apk add --no-cache ffmpeg deno
 RUN addgroup -g 1000 harvestarr && adduser -D -H -u 1000 -G harvestarr harvestarr \
     && mkdir /config && chown harvestarr:harvestarr /config
 COPY --from=backend /app/.venv /app/.venv

@@ -12,19 +12,42 @@ from sqlalchemy import select
 
 from . import __version__
 from .actions import Searcher
-from .api import actions, applications, auth, releases, sources, system, wanted
+from .api import (
+    actions,
+    applications,
+    auth,
+    downloads,
+    releases,
+    sources,
+    streams,
+    system,
+    videos,
+    wanted,
+)
 from .api.deps import require_auth
 from .core.auth import get_auth
 from .core.ratelimit import AttemptLimiter
 from .core.settings import Settings, get_settings
-from .database.models import Application, Source
+from .database.models import Application, Source, Stream
 from .database.session import make_engine, make_sessions, migrate
 from .discovery.scan import Scanner
 from .releases import Offers
 from .scheduler import Scheduler
+from .streaming.demo import DemoSite
+from .streaming.downloads import Downloader
+from .streaming.site import YtDlp
+from .streaming.videos import Videos
 
 logger = logging.getLogger(__name__)
 DEFAULT_STATIC = Path(__file__).parents[2] / "frontend" / "dist"
+
+
+def _yt_dlp(settings: Settings) -> YtDlp:
+    return YtDlp(
+        settings.stream_domain_list,
+        settings.config_dir / "cookies",
+        settings.config_dir / "cache",
+    )
 
 
 def _seed_demo(sessions, settings: Settings) -> None:
@@ -41,6 +64,9 @@ def _seed_demo(sessions, settings: Settings) -> None:
                 session.add(row)
             row.base_url = url
             row.allow_search = True
+            row.allow_import = kind == "sonarr" and settings.staging_dir is not None
+            if row.allow_import:
+                _seed_demo_stream(session, row)
         source = session.scalar(select(Source))
         if source is None:
             source = Source(kind="prowlarr", name="Prowlarr (demo)", api_key="demo", base_url="")
@@ -48,7 +74,21 @@ def _seed_demo(sessions, settings: Settings) -> None:
         source.base_url = settings.demo_prowlarr_url
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def _seed_demo_stream(session, sonarr: Application) -> None:
+    session.flush()
+    if session.scalar(select(Stream)) is None:
+        session.add(
+            Stream(
+                application_id=sonarr.id,
+                series_key="tvdb-series:400001",
+                series_title="Harbor Lights",
+                url="https://www.youtube.com/@harborlights-demo",
+                require="Harbor Lights",
+            )
+        )
+
+
+def create_app(settings: Settings | None = None, site=None) -> FastAPI:
     settings = settings or get_settings()
 
     @asynccontextmanager
@@ -70,8 +110,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.sessions = sessions
         app.state.scheduler = scheduler
         app.state.searcher = searcher
+        streaming = site or (DemoSite() if settings.demo else _yt_dlp(settings))
+        app.state.videos = Videos(streaming)
+        downloader = Downloader(
+            sessions,
+            searcher,
+            streaming,
+            settings.staging_dir,
+            imported=lambda application_id: scheduler.request([application_id]),
+        )
+        downloader.recover_interrupted()
+        app.state.downloader = downloader
         scheduler.start()
+        downloader.run()
         yield
+        downloader.stop()
         scheduler.stop()
         engine.dispose()
 
@@ -87,6 +140,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.login_limiter = AttemptLimiter()
     app.state.offers = Offers()
+    app.state.video_offers = Offers()
 
     api = APIRouter(prefix="/api/v1")
     api.include_router(auth.router)
@@ -96,6 +150,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     protected.include_router(actions.router)
     protected.include_router(sources.router)
     protected.include_router(releases.router)
+    protected.include_router(streams.router)
+    protected.include_router(videos.router)
+    protected.include_router(downloads.router)
     protected.include_router(system.router)
     api.include_router(protected)
 

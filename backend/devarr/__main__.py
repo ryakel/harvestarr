@@ -22,6 +22,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from .data import radarr_library, sonarr_library
+from .imports import add_import_routes
 from .releases import add_prowlarr, add_release_routes
 
 MODES = (
@@ -121,7 +122,9 @@ def create(kind: str, api_key: str = "demo") -> FastAPI:
 
     @app.post("/api/v3/command", status_code=201)
     def command(body: dict) -> dict:
-        """Accept a search and pretend it found something at once."""
+        """Accept a search and pretend it found something at once, or import a file."""
+        if kind == "sonarr" and body.get("name") == "ManualImport":
+            return app.state.run_import(body)
         name, field, key = (
             ("MoviesSearch", "movieIds", "movieId")
             if kind == "radarr"
@@ -149,6 +152,7 @@ def create(kind: str, api_key: str = "demo") -> FastAPI:
             return rows("collections")
 
     else:
+        add_import_routes(app, library)
 
         @app.get("/api/v3/episode/{episode_id}")
         def episode(episode_id: int) -> dict:

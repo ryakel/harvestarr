@@ -17,8 +17,8 @@ MAX_RELEASES = 100
 KEEP_SECONDS = 1800
 
 
-class Offers:
-    """Releases shown to the user, by random id.
+class Offers[T]:
+    """Releases or videos shown to the user, by random id.
 
     The browser only ever gets the id. The links stay here, in memory, because they can
     contain API keys and because the browser must not be able to supply one of its own.
@@ -27,17 +27,17 @@ class Offers:
     def __init__(self, clock: Callable[[], float] = time.monotonic):
         self._clock = clock
         self._lock = threading.Lock()
-        self._offers: dict[str, tuple[float, int, Release]] = {}
+        self._offers: dict[str, tuple[float, int, T]] = {}
 
-    def add(self, finding_id: int, release: Release) -> str:
+    def add(self, finding_id: int, item: T) -> str:
         offer_id = secrets.token_urlsafe(16)
         with self._lock:
             now = self._clock()
             self._offers = {key: offer for key, offer in self._offers.items() if offer[0] > now}
-            self._offers[offer_id] = (now + KEEP_SECONDS, finding_id, release)
+            self._offers[offer_id] = (now + KEEP_SECONDS, finding_id, item)
         return offer_id
 
-    def get(self, offer_id: str) -> tuple[int, Release] | None:
+    def get(self, offer_id: str) -> tuple[int, T] | None:
         with self._lock:
             offer = self._offers.get(offer_id)
             if offer is None or offer[0] <= self._clock():

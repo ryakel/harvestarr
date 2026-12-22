@@ -3,7 +3,7 @@
 Harvestarr finds what your Sonarr and Radarr libraries are missing and explains why.
 
 **Status: early development.** Harvestarr only reads from Sonarr and Radarr, unless you allow
-searches and grabs. It never adds or deletes anything in them, or changes what is monitored.
+searches, grabs or imports. It never deletes anything in them, or changes what is monitored.
 
 - **Missing Movies**: movies with no file, and collection entries Radarr doesn't track
 - **Missing Episodes**: aired episodes with no file, including specials
@@ -13,6 +13,8 @@ searches and grabs. It never adds or deletes anything in them, or changes what i
   Harvestarr first rechecks the item and the queue, and lists every attempt in History
 - **Interactive Search**: see what your Prowlarr indexers have for an item and pick a release.
   Sonarr or Radarr then downloads and imports it, if it meets their own rules
+- **Streams**: tell it which YouTube channel or playlist a series is on. Interactive Search then
+  shows matching videos. Harvestarr downloads the one you pick, checks it and has Sonarr import it
 - **Exclusions**: hide a movie, an episode or a whole collection, and it stays hidden
 
 If Sonarr or Radarr is offline, half-answers, or suddenly claims to be empty, Harvestarr
@@ -20,7 +22,7 @@ keeps its last good results and says so on the Status page.
 
 ## Try it with made-up data
 
-You need Python 3.13 or later, [uv](https://docs.astral.sh/uv/) and Node 24 or later.
+You need Python 3.13 or later, [uv](https://docs.astral.sh/uv/), Node 24 or later and ffmpeg.
 
     make setup
     make demo
@@ -46,8 +48,25 @@ and Prowlarr under Settings > Sources. Use a Prowlarr URL that Sonarr and Radarr
 Tested against real Sonarr 4.0.6 and 4.0.20, Radarr 5.8.3 and 7.0.3, and Prowlarr 2.0.5 and 3.2.1, in disposable
 containers with tiny libraries (`make contract`). Older versions are not supported.
 
+### Streams
+
+1. Give Harvestarr and Sonarr the same extra folder, writable by Harvestarr, and set
+   `HARVESTARR_STAGING_DIR` to it. It must not be inside your library.
+2. Under Settings > Applications, turn on Allow Imports for Sonarr. If Sonarr sees the folder at
+   another path, enter that path there.
+3. Under Settings > Streams, add a series and its channel or playlist. Test shows which missing
+   episodes it finds.
+
+The matching rules are those of Stream Harvestarr. Unlike it, Harvestarr downloads only what you
+pick. For videos that need a login, put a cookies file in `config/cookies`. Only download what you
+are allowed to.
+
+### Settings
+
 | Variable | Default | Meaning |
 |---|---|---|
+| `HARVESTARR_STAGING_DIR` | empty | Where videos wait for Sonarr. Streams are off without it |
+| `HARVESTARR_STREAM_DOMAINS` | `youtube.com,youtu.be` | Sites that streams may use |
 | `HARVESTARR_URL_BASE` | empty | Path when behind a reverse proxy, such as `/harvestarr` |
 | `HARVESTARR_TRUSTED_PROXIES` | `127.0.0.1` | Proxies whose `X-Forwarded-*` headers are believed |
 | `HARVESTARR_SCAN_INTERVAL_MINUTES` | `60` | Time between scans, at least 5 |

@@ -7,6 +7,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from harvestarr.app import DEFAULT_STATIC, create_app
 from harvestarr.core.settings import Settings
+from harvestarr.streaming.demo import DemoSite
 
 LOGIN = {"username": "owner", "password": "correct horse"}
 
@@ -28,7 +29,10 @@ def harvestarr(serve, tmp_path):
     """Start a fresh, unconfigured Harvestarr and return its address."""
 
     def start(**settings) -> str:
-        return serve(create_app(Settings(config_dir=tmp_path / "config", **settings)))
+        staging = tmp_path / "staging"
+        staging.mkdir()
+        settings = {"config_dir": tmp_path / "config", "staging_dir": staging} | settings
+        return serve(create_app(Settings(**settings), site=DemoSite()))
 
     return start
 

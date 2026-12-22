@@ -11,7 +11,15 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { type ReactNode, useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
-import { request, urlBase, useHealth, useRefreshAfterScans, useSummary } from '../api';
+import {
+  isActive,
+  request,
+  urlBase,
+  useDownloads,
+  useHealth,
+  useRefreshAfterScans,
+  useSummary,
+} from '../api';
 
 interface Item {
   title: string;
@@ -31,6 +39,7 @@ interface Section {
 function useSections(): Section[] {
   const { data: summary } = useSummary();
   const { data: health } = useHealth();
+  const active = useDownloads().data?.filter(isActive).length;
   return [
     {
       title: 'Wanted',
@@ -47,7 +56,11 @@ function useSections(): Section[] {
       title: 'Activity',
       icon: faClock,
       prefix: '/activity',
-      children: [{ title: 'History', to: '/activity/history' }],
+      badge: active,
+      children: [
+        { title: 'Queue', to: '/activity/queue', badge: active },
+        { title: 'History', to: '/activity/history' },
+      ],
     },
     {
       title: 'Settings',
@@ -56,6 +69,7 @@ function useSections(): Section[] {
       children: [
         { title: 'Applications', to: '/settings/applications' },
         { title: 'Sources', to: '/settings/sources' },
+        { title: 'Streams', to: '/settings/streams' },
         { title: 'General', to: '/settings/general' },
         { title: 'UI', to: '/settings/ui' },
       ],

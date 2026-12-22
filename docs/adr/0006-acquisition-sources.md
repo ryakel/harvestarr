@@ -1,6 +1,6 @@
 # 6. Getting media from indexers and streaming services
 
-**Status: accepted for Prowlarr, which is built. Direct indexers and streaming are proposed.**
+**Status: accepted. Prowlarr and streaming (ADR 7) are built. Direct indexers are proposed.**
 
 **What already worked.** Prowlarr can sync its indexers into Sonarr and Radarr. For those, the
 Search button (ADR 5) already covers every Prowlarr indexer.
@@ -12,7 +12,7 @@ picks one; nothing is grabbed automatically.
 |---|---|---|---|
 | Prowlarr | `GET /api/v1/search` | Hand to Sonarr or Radarr | Built |
 | Newznab or Torznab, directly | `t=tvsearch`, `t=movie` | Hand to Sonarr or Radarr | Next |
-| YouTube and other streaming | yt-dlp, with the Stream Harvestarr matching rules | Harvestarr downloads, stages, validates, imports | Phase 3 |
+| YouTube and other streaming | yt-dlp, with the Stream Harvestarr matching rules | Harvestarr downloads, stages, validates, imports | Built |
 
 **Handing over** uses `POST /api/v3/release/push`, the second permitted write. Sonarr or Radarr
 checks the release against its own rules, sends it to its own download client and imports it.

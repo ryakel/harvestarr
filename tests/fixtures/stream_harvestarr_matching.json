@@ -1,0 +1,879 @@
+{
+ "_about": "Recorded from Stream Harvestarr v1.11.0 (cbbdea8) by running its own functions over made-up titles. Don't edit by hand.",
+ "rules": {
+  "default": {},
+  "require": {
+   "require": "harbor\\s*lights"
+  },
+  "strict": {
+   "allow_parts": false
+  },
+  "require+strict": {
+   "require": "harbor\\s*lights",
+   "allow_parts": false
+  },
+  "site": {
+   "site": [
+    "\\s*\\|.*$",
+    ""
+   ]
+  },
+  "site+require": {
+   "site": [
+    "\\s*\\|.*$",
+    ""
+   ],
+   "require": "harbor\\s*lights"
+  }
+ },
+ "sites": [
+  "Harbor Lights: Low Tide",
+  "LOW TIDE | Harbor Lights",
+  "Low  Tide",
+  "LowTide",
+  "Low-Tide",
+  "Slow Tide Rising",
+  "Max Orbison",
+  "From Reef to Reel: Max Orbison | Another Show",
+  "Harbor Lights: Max Orbison (Part 1/5)",
+  "Harbor Lights: Max Orbison (Part 1⧸5)",
+  "Harbor Lights: Max Orbison (Part 3/5)",
+  "Harbor Lights: Max Orbison Part 1",
+  "MAX ORBISON PART 1 of 2 | HARBOR LIGHTS",
+  "Max Orbison 1 of 7 - Harbor Lights",
+  "Max Orbison (1/5)",
+  "Max Orbison Part 1 or 3",
+  "Max Orbison (Part 10)",
+  "Lost Signal - Pt. 1/10 - Harbor Lights",
+  "Lost Signal - Pt. 10/10",
+  "Lost Signal Part 12",
+  "Lost Signal Part 1",
+  "The Diver: Don Moss Finch | Harbor Lights",
+  "Don 'Moss' Finch",
+  "Tim ODell Can Draw",
+  "Tim O’Dell Can Draw",
+  "Tim O'Dell",
+  "Salt & Sand",
+  "Salt and Sand",
+  "What Now",
+  "WHAT NOW?!",
+  "Wait What",
+  "Dr Moss Returns",
+  "Dr. Moss: Returns!",
+  "The Keepers Oath",
+  "The Keepers' Oath",
+  "The Keepers’ Oath",
+  "Episode 5 - Low Tide (Extended Cut)",
+  "Episode 5",
+  "Episode 55",
+  "Episode 15",
+  "100% Real / Fake",
+  "100 Real Fake",
+  "A Double Space",
+  "Pilot",
+  "[Pilot]",
+  "C++ (Live)",
+  "C++ Live",
+  "C Live",
+  "Harbor Lights’ Low Tide",
+  "",
+  null
+ ],
+ "matches": {
+  "default": {
+   "Low Tide": [
+    "Harbor Lights: Low Tide",
+    "LOW TIDE | Harbor Lights",
+    "Low  Tide",
+    "LowTide",
+    "Slow Tide Rising",
+    "Episode 5 - Low Tide (Extended Cut)",
+    "Harbor Lights’ Low Tide"
+   ],
+   "Max Orbison": [
+    "Max Orbison",
+    "From Reef to Reel: Max Orbison | Another Show",
+    "Harbor Lights: Max Orbison (Part 1/5)",
+    "Harbor Lights: Max Orbison (Part 1⧸5)",
+    "Harbor Lights: Max Orbison (Part 3/5)",
+    "Harbor Lights: Max Orbison Part 1",
+    "MAX ORBISON PART 1 of 2 | HARBOR LIGHTS",
+    "Max Orbison 1 of 7 - Harbor Lights",
+    "Max Orbison (1/5)",
+    "Max Orbison Part 1 or 3",
+    "Max Orbison (Part 10)"
+   ],
+   "Max Orbison (Part 1)": [
+    "Harbor Lights: Max Orbison (Part 1/5)",
+    "Harbor Lights: Max Orbison (Part 1⧸5)",
+    "Harbor Lights: Max Orbison Part 1",
+    "MAX ORBISON PART 1 of 2 | HARBOR LIGHTS",
+    "Max Orbison Part 1 or 3"
+   ],
+   "Max Orbison (Part 3/5)": [
+    "Harbor Lights: Max Orbison (Part 3/5)"
+   ],
+   "Max Orbison 1 of 7": [
+    "Max Orbison 1 of 7 - Harbor Lights"
+   ],
+   "Lost Signal - Pt. 1/10": [
+    "Lost Signal - Pt. 1/10 - Harbor Lights"
+   ],
+   "Lost Signal Part 1": [
+    "Lost Signal Part 1"
+   ],
+   "Don 'Moss' Finch": [
+    "The Diver: Don Moss Finch | Harbor Lights",
+    "Don 'Moss' Finch"
+   ],
+   "Tim O'Dell": [
+    "Tim ODell Can Draw",
+    "Tim O'Dell"
+   ],
+   "Salt and Sand": [
+    "Salt and Sand"
+   ],
+   "What Now?": [
+    "What Now",
+    "WHAT NOW?!"
+   ],
+   "Wait, What?": [
+    "Wait What"
+   ],
+   "Dr. Moss: Returns!": [
+    "Dr Moss Returns",
+    "Dr. Moss: Returns!"
+   ],
+   "The Keepers’ Oath": [
+    "The Keepers Oath",
+    "The Keepers' Oath"
+   ],
+   "Episode 5": [
+    "Episode 5 - Low Tide (Extended Cut)",
+    "Episode 5"
+   ],
+   "100% Real / Fake": [
+    "100% Real / Fake"
+   ],
+   "A  Double  Space": [
+    "A Double Space"
+   ],
+   "S": [
+    "Harbor Lights: Low Tide",
+    "LOW TIDE | Harbor Lights",
+    "Slow Tide Rising",
+    "Max Orbison",
+    "From Reef to Reel: Max Orbison | Another Show",
+    "Harbor Lights: Max Orbison (Part 1/5)",
+    "Harbor Lights: Max Orbison (Part 1⧸5)",
+    "Harbor Lights: Max Orbison (Part 3/5)",
+    "Harbor Lights: Max Orbison Part 1",
+    "MAX ORBISON PART 1 of 2 | HARBOR LIGHTS",
+    "Max Orbison 1 of 7 - Harbor Lights",
+    "Max Orbison (1/5)",
+    "Max Orbison Part 1 or 3",
+    "Max Orbison (Part 10)",
+    "Lost Signal - Pt. 1/10 - Harbor Lights",
+    "Lost Signal - Pt. 10/10",
+    "Lost Signal Part 12",
+    "Lost Signal Part 1",
+    "The Diver: Don Moss Finch | Harbor Lights",
+    "Don 'Moss' Finch",
+    "Salt & Sand",
+    "Salt and Sand",
+    "Dr Moss Returns",
+    "Dr. Moss: Returns!",
+    "The Keepers Oath",
+    "The Keepers' Oath",
+    "The Keepers’ Oath",
+    "Episode 5 - Low Tide (Extended Cut)",
+    "Episode 5",
+    "Episode 55",
+    "Episode 15",
+    "A Double Space",
+    "Harbor Lights’ Low Tide"
+   ],
+   "[Pilot]": [
+    "[Pilot]"
+   ],
+   "C++ (Live)": [
+    "C++ (Live)",
+    "C++ Live"
+   ]
+  },
+  "require": {
+   "Low Tide": [
+    "Harbor Lights: Low Tide",
+    "LOW TIDE | Harbor Lights",
+    "Harbor Lights’ Low Tide"
+   ],
+   "Max Orbison": [
+    "Harbor Lights: Max Orbison (Part 1/5)",
+    "Harbor Lights: Max Orbison (Part 1⧸5)",
+    "Harbor Lights: Max Orbison (Part 3/5)",
+    "Harbor Lights: Max Orbison Part 1",
+    "MAX ORBISON PART 1 of 2 | HARBOR LIGHTS",
+    "Max Orbison 1 of 7 - Harbor Lights"
+   ],
+   "Max Orbison (Part 1)": [
+    "Harbor Lights: Max Orbison (Part 1/5)",
+    "Harbor Lights: Max Orbison (Part 1⧸5)",
+    "Harbor Lights: Max Orbison Part 1",
+    "MAX ORBISON PART 1 of 2 | HARBOR LIGHTS"
+   ],
+   "Max Orbison (Part 3/5)": [
+    "Harbor Lights: Max Orbison (Part 3/5)"
+   ],
+   "Max Orbison 1 of 7": [
+    "Max Orbison 1 of 7 - Harbor Lights"
+   ],
+   "Lost Signal - Pt. 1/10": [
+    "Lost Signal - Pt. 1/10 - Harbor Lights"
+   ],
+   "Lost Signal Part 1": [],
+   "Don 'Moss' Finch": [
+    "The Diver: Don Moss Finch | Harbor Lights"
+   ],
+   "Tim O'Dell": [],
+   "Salt and Sand": [],
+   "What Now?": [],
+   "Wait, What?": [],
+   "Dr. Moss: Returns!": [],
+   "The Keepers’ Oath": [],
+   "Episode 5": [],
+   "100% Real / Fake": [],
+   "A  Double  Space": [],
+   "S": [
+    "Harbor Lights: Low Tide",
+    "LOW TIDE | Harbor Lights",
+    "Harbor Lights: Max Orbison (Part 1/5)",
+    "Harbor Lights: Max Orbison (Part 1⧸5)",
+    "Harbor Lights: Max Orbison (Part 3/5)",
+    "Harbor Lights: Max Orbison Part 1",
+    "MAX ORBISON PART 1 of 2 | HARBOR LIGHTS",
+    "Max Orbison 1 of 7 - Harbor Lights",
+    "Lost Signal - Pt. 1/10 - Harbor Lights",
+    "The Diver: Don Moss Finch | Harbor Lights",
+    "Harbor Lights’ Low Tide"
+   ],
+   "[Pilot]": [],
+   "C++ (Live)": []
+  },
+  "strict": {
+   "Low Tide": [
+    "Harbor Lights: Low Tide",
+    "LOW TIDE | Harbor Lights",
+    "Low  Tide",
+    "LowTide",
+    "Slow Tide Rising",
+    "Episode 5 - Low Tide (Extended Cut)",
+    "Harbor Lights’ Low Tide"
+   ],
+   "Max Orbison": [
+    "Max Orbison",
+    "From Reef to Reel: Max Orbison | Another Show"
+   ],
+   "Max Orbison (Part 1)": [],
+   "Max Orbison (Part 3/5)": [],
+   "Max Orbison 1 of 7": [],
+   "Lost Signal - Pt. 1/10": [],
+   "Lost Signal Part 1": [],
+   "Don 'Moss' Finch": [
+    "The Diver: Don Moss Finch | Harbor Lights",
+    "Don 'Moss' Finch"
+   ],
+   "Tim O'Dell": [
+    "Tim ODell Can Draw",
+    "Tim O'Dell"
+   ],
+   "Salt and Sand": [
+    "Salt and Sand"
+   ],
+   "What Now?": [
+    "What Now",
+    "WHAT NOW?!"
+   ],
+   "Wait, What?": [
+    "Wait What"
+   ],
+   "Dr. Moss: Returns!": [
+    "Dr Moss Returns",
+    "Dr. Moss: Returns!"
+   ],
+   "The Keepers’ Oath": [
+    "The Keepers Oath",
+    "The Keepers' Oath"
+   ],
+   "Episode 5": [
+    "Episode 5 - Low Tide (Extended Cut)",
+    "Episode 5"
+   ],
+   "100% Real / Fake": [
+    "100% Real / Fake"
+   ],
+   "A  Double  Space": [
+    "A Double Space"
+   ],
+   "S": [
+    "Harbor Lights: Low Tide",
+    "LOW TIDE | Harbor Lights",
+    "Slow Tide Rising",
+    "Max Orbison",
+    "From Reef to Reel: Max Orbison | Another Show",
+    "The Diver: Don Moss Finch | Harbor Lights",
+    "Don 'Moss' Finch",
+    "Salt & Sand",
+    "Salt and Sand",
+    "Dr Moss Returns",
+    "Dr. Moss: Returns!",
+    "The Keepers Oath",
+    "The Keepers' Oath",
+    "The Keepers’ Oath",
+    "Episode 5 - Low Tide (Extended Cut)",
+    "Episode 5",
+    "Episode 55",
+    "Episode 15",
+    "A Double Space",
+    "Harbor Lights’ Low Tide"
+   ],
+   "[Pilot]": [
+    "[Pilot]"
+   ],
+   "C++ (Live)": [
+    "C++ (Live)",
+    "C++ Live"
+   ]
+  },
+  "require+strict": {
+   "Low Tide": [
+    "Harbor Lights: Low Tide",
+    "LOW TIDE | Harbor Lights",
+    "Harbor Lights’ Low Tide"
+   ],
+   "Max Orbison": [],
+   "Max Orbison (Part 1)": [],
+   "Max Orbison (Part 3/5)": [],
+   "Max Orbison 1 of 7": [],
+   "Lost Signal - Pt. 1/10": [],
+   "Lost Signal Part 1": [],
+   "Don 'Moss' Finch": [
+    "The Diver: Don Moss Finch | Harbor Lights"
+   ],
+   "Tim O'Dell": [],
+   "Salt and Sand": [],
+   "What Now?": [],
+   "Wait, What?": [],
+   "Dr. Moss: Returns!": [],
+   "The Keepers’ Oath": [],
+   "Episode 5": [],
+   "100% Real / Fake": [],
+   "A  Double  Space": [],
+   "S": [
+    "Harbor Lights: Low Tide",
+    "LOW TIDE | Harbor Lights",
+    "The Diver: Don Moss Finch | Harbor Lights",
+    "Harbor Lights’ Low Tide"
+   ],
+   "[Pilot]": [],
+   "C++ (Live)": []
+  },
+  "site": {
+   "Low Tide": [
+    "Harbor Lights: Low Tide",
+    "LOW TIDE | Harbor Lights",
+    "Low  Tide",
+    "LowTide",
+    "Slow Tide Rising",
+    "Episode 5 - Low Tide (Extended Cut)",
+    "Harbor Lights’ Low Tide"
+   ],
+   "Max Orbison": [
+    "Max Orbison",
+    "From Reef to Reel: Max Orbison | Another Show",
+    "Harbor Lights: Max Orbison (Part 1/5)",
+    "Harbor Lights: Max Orbison (Part 1⧸5)",
+    "Harbor Lights: Max Orbison (Part 3/5)",
+    "Harbor Lights: Max Orbison Part 1",
+    "MAX ORBISON PART 1 of 2 | HARBOR LIGHTS",
+    "Max Orbison 1 of 7 - Harbor Lights",
+    "Max Orbison (1/5)",
+    "Max Orbison Part 1 or 3",
+    "Max Orbison (Part 10)"
+   ],
+   "Max Orbison (Part 1)": [
+    "Harbor Lights: Max Orbison (Part 1/5)",
+    "Harbor Lights: Max Orbison (Part 1⧸5)",
+    "Harbor Lights: Max Orbison Part 1",
+    "MAX ORBISON PART 1 of 2 | HARBOR LIGHTS",
+    "Max Orbison Part 1 or 3"
+   ],
+   "Max Orbison (Part 3/5)": [
+    "Harbor Lights: Max Orbison (Part 3/5)"
+   ],
+   "Max Orbison 1 of 7": [
+    "Max Orbison 1 of 7 - Harbor Lights"
+   ],
+   "Lost Signal - Pt. 1/10": [
+    "Lost Signal - Pt. 1/10 - Harbor Lights"
+   ],
+   "Lost Signal Part 1": [
+    "Lost Signal Part 1"
+   ],
+   "Don 'Moss' Finch": [
+    "The Diver: Don Moss Finch | Harbor Lights",
+    "Don 'Moss' Finch"
+   ],
+   "Tim O'Dell": [
+    "Tim ODell Can Draw",
+    "Tim O'Dell"
+   ],
+   "Salt and Sand": [
+    "Salt and Sand"
+   ],
+   "What Now?": [
+    "What Now",
+    "WHAT NOW?!"
+   ],
+   "Wait, What?": [
+    "Wait What"
+   ],
+   "Dr. Moss: Returns!": [
+    "Dr Moss Returns",
+    "Dr. Moss: Returns!"
+   ],
+   "The Keepers’ Oath": [
+    "The Keepers Oath",
+    "The Keepers' Oath"
+   ],
+   "Episode 5": [
+    "Episode 5 - Low Tide (Extended Cut)",
+    "Episode 5"
+   ],
+   "100% Real / Fake": [
+    "100% Real / Fake"
+   ],
+   "A  Double  Space": [
+    "A Double Space"
+   ],
+   "S": [
+    "Harbor Lights: Low Tide",
+    "Slow Tide Rising",
+    "Max Orbison",
+    "From Reef to Reel: Max Orbison | Another Show",
+    "Harbor Lights: Max Orbison (Part 1/5)",
+    "Harbor Lights: Max Orbison (Part 1⧸5)",
+    "Harbor Lights: Max Orbison (Part 3/5)",
+    "Harbor Lights: Max Orbison Part 1",
+    "MAX ORBISON PART 1 of 2 | HARBOR LIGHTS",
+    "Max Orbison 1 of 7 - Harbor Lights",
+    "Max Orbison (1/5)",
+    "Max Orbison Part 1 or 3",
+    "Max Orbison (Part 10)",
+    "Lost Signal - Pt. 1/10 - Harbor Lights",
+    "Lost Signal - Pt. 10/10",
+    "Lost Signal Part 12",
+    "Lost Signal Part 1",
+    "The Diver: Don Moss Finch | Harbor Lights",
+    "Don 'Moss' Finch",
+    "Salt & Sand",
+    "Salt and Sand",
+    "Dr Moss Returns",
+    "Dr. Moss: Returns!",
+    "The Keepers Oath",
+    "The Keepers' Oath",
+    "The Keepers’ Oath",
+    "Episode 5 - Low Tide (Extended Cut)",
+    "Episode 5",
+    "Episode 55",
+    "Episode 15",
+    "A Double Space",
+    "Harbor Lights’ Low Tide"
+   ],
+   "[Pilot]": [
+    "[Pilot]"
+   ],
+   "C++ (Live)": [
+    "C++ (Live)",
+    "C++ Live"
+   ]
+  },
+  "site+require": {
+   "Low Tide": [
+    "Harbor Lights: Low Tide",
+    "LOW TIDE | Harbor Lights",
+    "Harbor Lights’ Low Tide"
+   ],
+   "Max Orbison": [
+    "Harbor Lights: Max Orbison (Part 1/5)",
+    "Harbor Lights: Max Orbison (Part 1⧸5)",
+    "Harbor Lights: Max Orbison (Part 3/5)",
+    "Harbor Lights: Max Orbison Part 1",
+    "MAX ORBISON PART 1 of 2 | HARBOR LIGHTS",
+    "Max Orbison 1 of 7 - Harbor Lights"
+   ],
+   "Max Orbison (Part 1)": [
+    "Harbor Lights: Max Orbison (Part 1/5)",
+    "Harbor Lights: Max Orbison (Part 1⧸5)",
+    "Harbor Lights: Max Orbison Part 1",
+    "MAX ORBISON PART 1 of 2 | HARBOR LIGHTS"
+   ],
+   "Max Orbison (Part 3/5)": [
+    "Harbor Lights: Max Orbison (Part 3/5)"
+   ],
+   "Max Orbison 1 of 7": [
+    "Max Orbison 1 of 7 - Harbor Lights"
+   ],
+   "Lost Signal - Pt. 1/10": [
+    "Lost Signal - Pt. 1/10 - Harbor Lights"
+   ],
+   "Lost Signal Part 1": [],
+   "Don 'Moss' Finch": [
+    "The Diver: Don Moss Finch | Harbor Lights"
+   ],
+   "Tim O'Dell": [],
+   "Salt and Sand": [],
+   "What Now?": [],
+   "Wait, What?": [],
+   "Dr. Moss: Returns!": [],
+   "The Keepers’ Oath": [],
+   "Episode 5": [],
+   "100% Real / Fake": [],
+   "A  Double  Space": [],
+   "S": [
+    "Harbor Lights: Low Tide",
+    "Harbor Lights: Max Orbison (Part 1/5)",
+    "Harbor Lights: Max Orbison (Part 1⧸5)",
+    "Harbor Lights: Max Orbison (Part 3/5)",
+    "Harbor Lights: Max Orbison Part 1",
+    "MAX ORBISON PART 1 of 2 | HARBOR LIGHTS",
+    "Max Orbison 1 of 7 - Harbor Lights",
+    "Lost Signal - Pt. 1/10 - Harbor Lights",
+    "The Diver: Don Moss Finch | Harbor Lights",
+    "Harbor Lights’ Low Tide"
+   ],
+   "[Pilot]": [],
+   "C++ (Live)": []
+  }
+ },
+ "part_marker": [
+  "Harbor Lights: Max Orbison (Part 1/5)",
+  "Harbor Lights: Max Orbison (Part 1⧸5)",
+  "Harbor Lights: Max Orbison (Part 3/5)",
+  "Harbor Lights: Max Orbison Part 1",
+  "MAX ORBISON PART 1 of 2 | HARBOR LIGHTS",
+  "Max Orbison 1 of 7 - Harbor Lights",
+  "Max Orbison (1/5)",
+  "Max Orbison Part 1 or 3",
+  "Max Orbison (Part 10)",
+  "Lost Signal - Pt. 1/10 - Harbor Lights",
+  "Lost Signal - Pt. 10/10",
+  "Lost Signal Part 12",
+  "Lost Signal Part 1"
+ ],
+ "single_video": [
+  [
+   {
+    "url": "https://www.youtube.com/watch?v=abc"
+   },
+   true
+  ],
+  [
+   {
+    "url": "https://www.youtube.com/watch?v=abc&list=PL1"
+   },
+   true
+  ],
+  [
+   {
+    "url": "https://youtu.be/abc"
+   },
+   true
+  ],
+  [
+   {
+    "url": "https://www.youtube.com/shorts/abc"
+   },
+   true
+  ],
+  [
+   {
+    "url": "https://www.youtube.com/embed/abc"
+   },
+   true
+  ],
+  [
+   {
+    "url": "https://www.youtube.com/playlist?list=PL1"
+   },
+   false
+  ],
+  [
+   {
+    "url": "https://www.youtube.com/@show/videos"
+   },
+   false
+  ],
+  [
+   {
+    "url": "https://www.youtube.com/@show"
+   },
+   true
+  ],
+  [
+   {
+    "url": "https://www.youtube.com/channel/UC1/videos"
+   },
+   false
+  ],
+  [
+   {
+    "url": "https://www.youtube.com/user/x/"
+   },
+   false
+  ],
+  [
+   {
+    "url": "https://www.youtube.com/c/x/"
+   },
+   false
+  ],
+  [
+   {
+    "url": "https://www.youtube.com/results?search_query=a"
+   },
+   false
+  ],
+  [
+   {
+    "url": "https://www.youtube.com/@show/search?query=a"
+   },
+   false
+  ],
+  [
+   {
+    "url": "https://www.tiktok.com/@show/video/123"
+   },
+   true
+  ],
+  [
+   {
+    "url": "https://www.tiktok.com/@show"
+   },
+   true
+  ],
+  [
+   {
+    "url": "https://www.tiktok.com/@show/live"
+   },
+   false
+  ],
+  [
+   {
+    "url": "https://example.com/video/1"
+   },
+   true
+  ],
+  [
+   {
+    "url": "https://example.com/a?list=1"
+   },
+   false
+  ],
+  [
+   {
+    "url": "http://[bad"
+   },
+   true
+  ],
+  [
+   {
+    "url": ""
+   },
+   true
+  ],
+  [
+   {
+    "_type": "playlist",
+    "url": "https://www.youtube.com/watch?v=abc"
+   },
+   false
+  ],
+  [
+   {
+    "_type": "multi_video",
+    "url": "https://example.com/1"
+   },
+   false
+  ],
+  [
+   {
+    "_type": "url",
+    "url": "https://www.youtube.com/playlist?list=PL1"
+   },
+   false
+  ],
+  [
+   {
+    "entries": [],
+    "url": "https://www.youtube.com/watch?v=abc"
+   },
+   false
+  ],
+  [
+   {
+    "webpage_url": "https://www.youtube.com/watch?v=abc",
+    "url": "https://www.youtube.com/playlist?list=PL1"
+   },
+   true
+  ],
+  [
+   {
+    "webpage_url": "https://www.youtube.com/playlist?list=PL1",
+    "url": "https://www.youtube.com/watch?v=abc"
+   },
+   false
+  ]
+ ],
+ "videos_url": [
+  [
+   "https://www.youtube.com/@Show",
+   "https://www.youtube.com/@Show/videos"
+  ],
+  [
+   "https://www.youtube.com/@Show/",
+   "https://www.youtube.com/@Show/videos"
+  ],
+  [
+   "https://www.youtube.com/@Show?si=token",
+   "https://www.youtube.com/@Show/videos"
+  ],
+  [
+   "https://www.youtube.com/@Show/videos",
+   "https://www.youtube.com/@Show/videos"
+  ],
+  [
+   "https://www.youtube.com/@Show/streams",
+   "https://www.youtube.com/@Show/streams"
+  ],
+  [
+   "https://www.youtube.com/channel/UC1",
+   "https://www.youtube.com/channel/UC1/videos"
+  ],
+  [
+   "https://m.youtube.com/user/x",
+   "https://m.youtube.com/user/x/videos"
+  ],
+  [
+   "https://youtube.com/c/x#a",
+   "https://youtube.com/c/x/videos"
+  ],
+  [
+   "https://www.youtube.com/playlist?list=PL1",
+   "https://www.youtube.com/playlist?list=PL1"
+  ],
+  [
+   "https://www.youtube.com/watch?v=abc",
+   "https://www.youtube.com/watch?v=abc"
+  ],
+  [
+   "https://www.youtube.com/@Show/search?query=a",
+   "https://www.youtube.com/@Show/search?query=a"
+  ],
+  [
+   "https://example.com/@Show",
+   "https://example.com/@Show"
+  ],
+  [
+   "ftp://www.youtube.com/@Show",
+   "ftp://www.youtube.com/@Show"
+  ],
+  [
+   "http://[bad",
+   "http://[bad"
+  ],
+  [
+   "https://youtu.be/abc",
+   "https://youtu.be/abc"
+  ]
+ ],
+ "search_url": [
+  [
+   "https://www.youtube.com/@Show",
+   "https://www.youtube.com/@Show/search?query=Low+Tide+%26+%27x%27"
+  ],
+  [
+   "https://www.youtube.com/@Show/",
+   "https://www.youtube.com/@Show/search?query=Low+Tide+%26+%27x%27"
+  ],
+  [
+   "https://www.youtube.com/@Show?si=token",
+   "https://www.youtube.com/@Show/search?query=Low+Tide+%26+%27x%27"
+  ],
+  [
+   "https://www.youtube.com/@Show/videos",
+   "https://www.youtube.com/@Show/search?query=Low+Tide+%26+%27x%27"
+  ],
+  [
+   "https://www.youtube.com/@Show/streams",
+   null
+  ],
+  [
+   "https://www.youtube.com/channel/UC1",
+   "https://www.youtube.com/channel/UC1/search?query=Low+Tide+%26+%27x%27"
+  ],
+  [
+   "https://m.youtube.com/user/x",
+   "https://m.youtube.com/user/x/search?query=Low+Tide+%26+%27x%27"
+  ],
+  [
+   "https://youtube.com/c/x#a",
+   "https://youtube.com/c/x/search?query=Low+Tide+%26+%27x%27"
+  ],
+  [
+   "https://www.youtube.com/playlist?list=PL1",
+   null
+  ],
+  [
+   "https://www.youtube.com/watch?v=abc",
+   null
+  ],
+  [
+   "https://www.youtube.com/@Show/search?query=a",
+   null
+  ],
+  [
+   "https://example.com/@Show",
+   null
+  ],
+  [
+   "ftp://www.youtube.com/@Show",
+   null
+  ],
+  [
+   "http://[bad",
+   null
+  ],
+  [
+   "https://youtu.be/abc",
+   null
+  ]
+ ],
+ "rate_limit": [
+  [
+   "HTTP Error 429: Too Many Requests",
+   true
+  ],
+  [
+   "This content isn't available, try again later. The current session has been rate-limited by YouTube",
+   true
+  ],
+  [
+   "HTTP Error 403: Forbidden",
+   false
+  ],
+  [
+   "Video unavailable",
+   false
+  ]
+ ]
+}

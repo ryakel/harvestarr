@@ -160,6 +160,7 @@ def test_searching_is_opt_in(page, library):
     expect(page.get_by_role("button", name="Search for Saltmarsh Rising")).to_have_count(0)
 
     page.get_by_role("link", name="Activity").click()
+    page.get_by_role("link", name="History").click()
     expect(page.get_by_role("row").filter(has_text="Glass Harbor (2024)")).to_have_count(2)
 
 
@@ -192,3 +193,45 @@ def test_interactive_search(page, library, upstream):
     expect(dialog.get_by_text("Accepted for download")).to_be_visible()
     expect(grab).to_be_disabled()
     assert len(library.sonarr.state.pushed) == 1
+
+
+def test_downloading_an_episode_from_a_stream(page, library, tmp_path):
+    url, api = library.url, page.context.request
+    [sonarr] = [
+        row for row in api.get(f"{url}/api/v1/application").json() if row["kind"] == "sonarr"
+    ]
+    page.goto(f"{url}/settings/applications")
+    page.get_by_role("button", name="Sonarr").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Allow Imports").check()
+    dialog.get_by_role("button", name="Save").click()
+    expect(page.get_by_text("Imports Allowed")).to_be_visible()
+
+    page.goto(f"{url}/settings/streams")
+    page.get_by_role("button", name="Add stream").click()
+    dialog.get_by_label("Series").select_option(label=f"Harbor Lights ({sonarr['name']})")
+    dialog.get_by_label("URL").fill("https://elsewhere.example/@harbor")
+    dialog.get_by_role("button", name="Test").click()
+    expect(dialog.get_by_text("elsewhere.example is not an allowed site")).to_be_visible()
+    dialog.get_by_label("URL").fill("https://www.youtube.com/@harbor")
+    dialog.get_by_label("Title Must Contain").fill("Harbor")
+    dialog.get_by_role("button", name="Test").click()
+    expect(dialog.get_by_text("5 videos. They match 1 of")).to_be_visible()
+    page.screenshot(path=tmp_path / "stream.png")
+    dialog.get_by_role("button", name="Save").click()
+    expect(page.get_by_role("button", name="Harbor Lights")).to_be_visible()
+
+    page.goto(f"{url}/wanted/episodes")
+    page.get_by_role("button", name="Interactive search for Low Tide").click()
+    expect(dialog.get_by_role("row")).to_have_count(3)  # heading and two videos
+    page.screenshot(path=tmp_path / "videos.png")
+    dialog.get_by_role("button", name="Download Harbor Lights: Low Tide", exact=True).click()
+    dialog.get_by_role("link", name="queue").click()
+    expect(page.get_by_role("heading", name="Queue")).to_be_attached()
+    expect(page.get_by_text("Imported", exact=True)).to_be_visible(timeout=30_000)
+    page.screenshot(path=tmp_path / "queue.png")
+    assert len(library.sonarr.state.imported) == 1
+
+    page.goto(f"{url}/wanted/episodes")
+    expect(page.get_by_role("table")).to_be_visible()
+    expect(page.get_by_role("button", name="Low Tide", exact=True)).to_have_count(0)

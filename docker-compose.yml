@@ -1,4 +1,4 @@
-# Discovery needs no access to your media, so none is mounted.
+# Harvestarr never needs your media library, so it isn't mounted.
 services:
   harvestarr:
     build: .
@@ -10,8 +10,11 @@ services:
       TZ: ${TZ:-Etc/UTC}
       # HARVESTARR_URL_BASE: /harvestarr
       # HARVESTARR_TRUSTED_PROXIES: 172.18.0.2
+      # For streams only. Sonarr must be able to read the same folder.
+      # HARVESTARR_STAGING_DIR: /staging
     volumes:
       - ./config:/config
+      # - ./staging:/staging
     ports:
       - "127.0.0.1:8790:8790"
     restart: unless-stopped

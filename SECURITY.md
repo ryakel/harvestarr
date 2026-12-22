@@ -10,6 +10,11 @@ What to know when running Harvestarr:
 - Create the login right after the first start. Until then, anyone who can reach it can.
 - With Allow Searches on, anyone signed in or holding the API key can start searches in that
   application and hand it releases, which may download files. It is off by default.
+- With Allow Imports on, they can also have Harvestarr download videos from the sites in
+  `HARVESTARR_STREAM_DOMAINS` and have Sonarr import them. It is off by default, and never replaces
+  a file that Sonarr already had when Harvestarr checked.
+- Cookies files in `/config/cookies` give access to the account they came from. Harvestarr only
+  reads them. Use a separate account.
 - Grabbing a release gives Sonarr or Radarr a Prowlarr link containing Prowlarr's API key, and they
   may log it. Harvestarr itself never logs, stores or shows these links.
 - After 10 failed logins, an address must wait up to 15 minutes. Restarting clears this. Behind

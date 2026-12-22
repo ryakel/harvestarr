@@ -33,6 +33,8 @@ def ready(request: Request, response: Response) -> dict[str, str]:
         problems.append("database is unavailable")
     if not state.scheduler.alive:
         problems.append("scheduler is not running")
+    if not state.downloader.alive:
+        problems.append("downloads are not running")
     if problems:
         response.status_code = 503
         return {"status": "; ".join(problems)}
@@ -45,6 +47,7 @@ class StatusOut(ApiModel):
     demo: bool
     url_base: str
     config_directory: str
+    staging_directory: str | None
 
 
 class HealthOut(ApiModel):
@@ -101,6 +104,7 @@ def status(config: Config) -> StatusOut:
         demo=config.demo,
         url_base=config.url_base,
         config_directory=str(config.config_dir),
+        staging_directory=str(config.staging_dir) if config.staging_dir else None,
     )
 
 

@@ -1,6 +1,7 @@
 """The only code that can ask an application to do something.
 
-It can start a search for one item, or hand over one release the user picked.
+It can start a search for one item, hand over one release the user picked, or have Sonarr
+import one video for one episode.
 """
 
 import json
@@ -68,15 +69,44 @@ def _is_push(request: httpx.Request) -> bool:
     )
 
 
+IMPORT_FIELDS = {
+    "path",
+    "seriesId",
+    "episodeIds",
+    "quality",
+    "languages",
+    "releaseGroup",
+    "indexerFlags",
+    "releaseType",
+}
+
+
+def _is_import(request: httpx.Request) -> bool:
+    """One file for one episode. Copied, so whatever happens Sonarr never touches our file."""
+    if request.method != "POST" or not request.url.path.endswith("/api/v3/command"):
+        return False
+    try:
+        body = json.loads(request.content)
+    except ValueError:
+        return False
+    files = body.get("files") if isinstance(body, dict) else None
+    if body != {"name": "ManualImport", "importMode": "copy", "files": files}:
+        return False
+    if not isinstance(files, list) or len(files) != 1 or set(files[0]) != IMPORT_FIELDS:
+        return False
+    ids = files[0]["episodeIds"]
+    return isinstance(ids, list) and len(ids) == 1 and type(ids[0]) is int
+
+
 class ActionTransport(ReadOnlyTransport):
     def handle_request(self, request: httpx.Request) -> httpx.Response:
-        if _is_search(request) or _is_push(request):
+        if _is_search(request) or _is_push(request) or _is_import(request):
             return self._inner.handle_request(request)
         return super().handle_request(request)
 
 
 class SearchClient(ArrClient):
-    """Reads like any other client, and can perform the two permitted actions."""
+    """Reads like any other client, and can perform the three permitted actions."""
 
     guard = ActionTransport
 
@@ -109,6 +139,16 @@ class SearchClient(ArrClient):
         if decision.temporarily_rejected:
             return True, f"Accepted, but waiting: {reasons}"
         return False, f"Declined: {reasons or 'no reason given'}"
+
+    def start_import(self, file: dict) -> int:
+        """Have Sonarr copy a file into its library. Return the id of the command."""
+        response = self._send_once(
+            "api/v3/command", {"name": "ManualImport", "importMode": "copy", "files": [file]}
+        )
+        try:
+            return int(response.json()["id"])
+        except (ValueError, KeyError, TypeError) as error:
+            raise UnknownOutcomeError("The reply made no sense, so it may be importing") from error
 
     def _send_once(self, path: str, body: dict) -> httpx.Response:
         """Never retried, because a lost reply may hide a success."""

@@ -21,6 +21,7 @@ jobs:
         with:
           node-version: 24
       - run: pip install uv
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: make setup
       - run: make lint
       - run: make test

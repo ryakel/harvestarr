@@ -7,7 +7,7 @@ const COLUMNS: Column<Action>[] = [
   { key: 'time', title: 'Time', render: (row) => new Date(row.requestedAt).toLocaleString() },
   { key: 'app', title: 'Application', render: (row) => row.applicationName },
   { key: 'title', title: 'Item', className: 'wrap', render: (row) => row.title },
-  { key: 'kind', title: 'Action', render: (row) => (row.kind === 'grab' ? 'Grab' : 'Search') },
+  { key: 'kind', title: 'Action', render: (row) => ({ search: 'Search', grab: 'Grab', import: 'Import' })[row.kind] },
   {
     key: 'status',
     title: 'Result',
@@ -34,7 +34,7 @@ export function History() {
     <PageContent title="History">
       {error && <Alert tone="danger">{error.message}</Alert>}
       {!data && !error && <Loading />}
-      {data?.length === 0 && <Alert tone="info">Searches and grabs you start will be listed here</Alert>}
+      {data?.length === 0 && <Alert tone="info">Searches, grabs and imports you start will be listed here</Alert>}
       {!!data?.length && <Table caption="History" columns={COLUMNS} rows={data} />}
     </PageContent>
   );

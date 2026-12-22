@@ -13,6 +13,8 @@ dependencies = [
     "pydantic-settings",
     "sqlalchemy",
     "uvicorn",
+    "yt-dlp>=2026.12.12",
+    "yt-dlp-ejs>=0.9.0",
 ]
 
 [dependency-groups]
@@ -43,5 +45,5 @@ src = ["backend", "tests"]
 select = ["E", "F", "I", "B", "UP", "S", "SIM"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S105", "S106"]
+"tests/**" = ["S101", "S105", "S106", "S603", "S607"]
 "backend/harvestarr/database/migrations/versions/**" = ["E501"]

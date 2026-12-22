@@ -85,7 +85,7 @@ class ArrClient:
     def __exit__(self, *_exc) -> None:
         self._http.close()
 
-    def get(self, path: str, **params: Any) -> Any:
+    def get(self, path: str, /, **params: Any) -> Any:
         response = self._send(path, params)
         if response.is_redirect:
             raise UpstreamError(
@@ -101,13 +101,13 @@ class ArrClient:
         except ValueError as error:
             raise UpstreamError(f"{path} did not return JSON. Check the URL") from error
 
-    def get_list(self, path: str, **params: Any) -> list[dict]:
+    def get_list(self, path: str, /, **params: Any) -> list[dict]:
         body = self.get(path, **params)
         if not isinstance(body, list):
             raise UpstreamError(f"{path} returned {type(body).__name__} instead of a list")
         return body
 
-    def get_paged(self, path: str, **params: Any) -> list[dict]:
+    def get_paged(self, path: str, /, **params: Any) -> list[dict]:
         """Read every page and prove that nothing was missed.
 
         Sonarr and Radarr answer a page past the end of the queue with an

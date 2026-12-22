@@ -46,6 +46,10 @@ class Application(Base):
     empty_library_held: Mapped[bool] = mapped_column(default=False)
     # Whether a user may start searches in it from Harvestarr.
     allow_search: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # Whether a user may have it import videos that Harvestarr downloaded. Sonarr only.
+    allow_import: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # The staging folder as this application sees it, if that differs.
+    import_path: Mapped[str | None]
 
 
 class Source(Base):
@@ -59,6 +63,32 @@ class Source(Base):
     base_url: Mapped[str]
     api_key: Mapped[str]
     enabled: Mapped[bool] = mapped_column(default=True)
+
+
+class Stream(Base):
+    """Where the videos of a series are, and how to recognise its episodes there."""
+
+    __tablename__ = "streams"
+    __table_args__ = (UniqueConstraint("application_id", "series_key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"))
+    series_key: Mapped[str]
+    series_title: Mapped[str]
+    url: Mapped[str]
+    enabled: Mapped[bool] = mapped_column(default=True)
+    channel_search: Mapped[bool] = mapped_column(default=False)
+    # Rewrites Sonarr's title, then the site's, before the two are compared.
+    sonarr_match: Mapped[str | None]
+    sonarr_replace: Mapped[str] = mapped_column(default="")
+    site_match: Mapped[str | None]
+    site_replace: Mapped[str] = mapped_column(default="")
+    require: Mapped[str | None]
+    strict_parts: Mapped[bool] = mapped_column(default=False)
+    format: Mapped[str | None]
+    subtitles: Mapped[list] = mapped_column(default=list)  # language codes
+    auto_subtitles: Mapped[bool] = mapped_column(default=False)
+    cookies_file: Mapped[str | None]  # a name in the cookies folder
 
 
 class Finding(Base):
@@ -160,11 +190,33 @@ class Action(Base):
     application_name: Mapped[str]
     finding_key: Mapped[str]
     title: Mapped[str]
-    kind: Mapped[str] = mapped_column(String(16))  # search | grab
+    kind: Mapped[str] = mapped_column(String(16))  # search | grab | import
     status: Mapped[str] = mapped_column(String(16))  # sending | sent | refused | failed | unknown
-    release_title: Mapped[str | None]  # for a grab
+    release_title: Mapped[str | None]  # for a grab or an import
     message: Mapped[str | None]
     requested_at: Mapped[datetime]
+
+
+class Download(Base):
+    """A video the user picked, on its way from the site to the application."""
+
+    __tablename__ = "downloads"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    finding_id: Mapped[int | None] = mapped_column(
+        ForeignKey("findings.id", ondelete="SET NULL"), index=True
+    )
+    application_name: Mapped[str]
+    title: Mapped[str]
+    video_title: Mapped[str]
+    url: Mapped[str]
+    options: Mapped[dict]
+    folder: Mapped[str]  # its own folder inside the staging folder
+    # queued | downloading | importing, then imported | failed | cancelled | interrupted | unknown
+    status: Mapped[str] = mapped_column(String(16), index=True)
+    message: Mapped[str | None]
+    created_at: Mapped[datetime]
+    finished_at: Mapped[datetime | None]
 
 
 class AuthState(Base):
