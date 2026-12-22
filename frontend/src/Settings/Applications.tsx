@@ -235,7 +235,7 @@ function Editor({ application, onClose }: { application: Application | null; onC
             </small>
             {form.allowImport && !status?.stagingDirectory && (
               <Alert tone="warning">
-                Downloads also need a folder. Set HARVESTARR_STAGING_DIR and restart Harvestarr.
+                Downloads also need a staging folder. Set it under Settings &gt; General.
               </Alert>
             )}
             {form.allowImport && (

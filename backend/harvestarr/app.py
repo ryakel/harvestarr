@@ -16,7 +16,10 @@ from .api import (
     actions,
     applications,
     auth,
+    cookies,
     downloads,
+    general,
+    legacy,
     releases,
     sources,
     stream_settings,
@@ -135,6 +138,7 @@ def create_app(settings: Settings | None = None, site=None) -> FastAPI:
                 automatic.request(application_id)
 
         scanner.scanned = scanned
+        general.apply(app)
         scheduler.start()
         downloader.run()
         automatic.run()
@@ -153,7 +157,8 @@ def create_app(settings: Settings | None = None, site=None) -> FastAPI:
         redoc_url=None,
         openapi_url=None,
     )
-    app.state.settings = settings
+    app.state.environment = settings
+    app.state.settings = settings  # with what the interface changed, see api/general.py
     app.state.login_limiter = AttemptLimiter()
     app.state.offers = Offers()
     app.state.video_offers = Offers()
@@ -166,6 +171,9 @@ def create_app(settings: Settings | None = None, site=None) -> FastAPI:
     protected.include_router(actions.router)
     protected.include_router(sources.router)
     protected.include_router(releases.router)
+    protected.include_router(general.router)
+    protected.include_router(legacy.router)
+    protected.include_router(cookies.router)
     protected.include_router(stream_settings.router)
     protected.include_router(streams.router)
     protected.include_router(videos.router)

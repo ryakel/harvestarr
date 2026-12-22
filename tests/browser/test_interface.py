@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from playwright.sync_api import expect
 
@@ -266,9 +268,11 @@ def test_an_automatic_stream_with_shared_settings(page, library, tmp_path):
     page.screenshot(path=tmp_path / "automatic.png")
     dialog.get_by_role("button", name="Save").click()
     expect(page.get_by_text("https://www.youtube.com/@harbor")).to_be_visible()
+    expect(dialog).to_have_count(0)
 
     page.get_by_label("Extra Seconds Between Downloads").fill("3")
     page.get_by_role("button", name="Save Options").click()
+    expect(page.get_by_role("button", name="Save Options")).to_be_disabled()
     page.screenshot(path=tmp_path / "streams.png", full_page=True)
 
     page.goto(f"{url}/activity/queue")
@@ -280,3 +284,40 @@ def test_an_automatic_stream_with_shared_settings(page, library, tmp_path):
     assert "S02E05" in file["path"]
     page.goto(f"{url}/settings/streams")
     expect(page.get_by_label("Extra Seconds Between Downloads")).to_have_value("3")
+
+
+def test_settings_that_used_to_be_in_a_file(page, library, tmp_path):
+    url = library.url
+    page.goto(f"{url}/settings/general")
+    # The environment sets this one here, so it can't be changed.
+    expect(page.get_by_label("Staging Folder")).to_be_disabled()
+    expect(page.get_by_text("Set by HARVESTARR_STAGING_DIR")).to_be_visible()
+    page.get_by_label("Minutes Between Scans").fill("90")
+    page.get_by_label("Allowed Sites").fill("youtube.com, videos.example")
+    page.get_by_role("button", name="Save Settings").click()
+    expect(page.get_by_role("button", name="Save Settings")).to_be_disabled()
+    page.screenshot(path=tmp_path / "general.png", full_page=True)
+    page.goto(f"{url}/system/tasks")
+    expect(page.get_by_text("90 minutes").first).to_be_visible()
+
+    page.goto(f"{url}/settings/streams")
+    cookies = "# Netscape HTTP Cookie File\n.videos.example\tTRUE\t/\tTRUE\t0\tid\tx\n"
+    page.get_by_label("Add a File").set_input_files(
+        {"name": "members.txt", "mimeType": "text/plain", "buffer": cookies.encode()}
+    )
+    expect(page.get_by_role("button", name="Delete members.txt")).to_be_visible()
+
+    page.get_by_role("button", name="Import config.yml").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("File").set_input_files(
+        Path(__file__).parents[1] / "fixtures/stream_harvestarr_config.yml"
+    )
+    expect(dialog.get_by_text("Scan interval: 90 → 45")).to_be_visible()
+    page.screenshot(path=tmp_path / "import.png")
+    dialog.get_by_role("button", name="Import").click()
+    expect(dialog.get_by_text("Imported", exact=True)).to_be_visible()
+    dialog.get_by_role("button", name="Close").last.click()
+    expect(page.get_by_role("button", name="Harbor Lights")).to_have_count(4)
+    page.screenshot(path=tmp_path / "streams.png", full_page=True)
+    page.get_by_role("button", name="Members", exact=False).first.click()
+    expect(dialog.get_by_role("combobox", name="Cookies File")).to_have_value("members.txt")

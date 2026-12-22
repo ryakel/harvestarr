@@ -109,7 +109,10 @@ def find_service(db: Session, service_id: int) -> StreamService:
     return service
 
 
-def _save(db: Session, config: Settings, service: StreamService, body: ServiceIn) -> ServiceOut:
+def store_service(
+    db: Session, config: Settings, service: StreamService, body: ServiceIn
+) -> StreamService:
+    """Check and store it, without committing."""
     other = db.scalar(select(StreamService.id).where(StreamService.title == body.title))
     if other not in (None, service.id):
         raise HTTPException(409, f'"{body.title}" already exists')
@@ -121,6 +124,12 @@ def _save(db: Session, config: Settings, service: StreamService, body: ServiceIn
         setattr(service, name, value)
     service.url, service.password = url, password
     db.add(service)
+    db.flush()
+    return service
+
+
+def _save(db: Session, config: Settings, service: StreamService, body: ServiceIn) -> ServiceOut:
+    store_service(db, config, service, body)
     db.commit()
     return _service_out(service)
 

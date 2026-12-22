@@ -49,6 +49,10 @@ class Scheduler:
                     self._requests[application_id] = (trigger, accept_empty)
         self._wake.set()
 
+    def set_interval(self, interval: timedelta) -> None:
+        self.interval = interval
+        self._wake.set()
+
     @property
     def busy(self) -> set[int]:
         """Applications queued or being scanned, with no gap between the two."""

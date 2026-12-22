@@ -52,6 +52,18 @@ class Application(Base):
     import_path: Mapped[str | None]
 
 
+class GeneralOptions(Base):
+    """Single row: process settings changed in the interface. Empty means the default."""
+
+    __tablename__ = "general_options"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    scan_interval_minutes: Mapped[int | None]
+    log_level: Mapped[str | None] = mapped_column(String(16))
+    staging_dir: Mapped[str | None]
+    stream_domains: Mapped[str | None]
+
+
 class Source(Base):
     """Somewhere to look for releases."""
 

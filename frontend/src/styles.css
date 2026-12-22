@@ -220,3 +220,4 @@ small.muted + .field { margin-top: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 .plain { margin: 0; padding: 0; border: 0; min-width: 0; }
+.cookies { align-items: center; margin-bottom: 10px; }

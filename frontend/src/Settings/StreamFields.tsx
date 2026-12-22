@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { SettingsGroup, StreamSettings } from '../api';
+import { type SettingsGroup, type StreamSettings, useCookies } from '../api';
 
 export const NEW_SETTINGS: StreamSettings = {
   channelSearch: false,
@@ -45,9 +45,12 @@ export function StreamFields({
   inherit?: SettingsGroup[];
   hasPassword: boolean;
 }) {
+  const { data: cookies } = useCookies();
+  const files = new Set(cookies?.map((file) => file.name));
+  if (form.cookiesFile) files.add(form.cookiesFile);
   const own = (group: SettingsGroup, field: ReactNode) => !inherit.includes(group) && field;
   const text = (
-    key: 'sonarrMatch' | 'siteMatch' | 'require' | 'format' | 'cookiesFile' | 'username'
+    key: 'sonarrMatch' | 'siteMatch' | 'require' | 'format' | 'username'
   ) => ({
     value: form[key] ?? '',
     onChange: (event: { target: { value: string } }) => set({ [key]: event.target.value || null }),
@@ -228,8 +231,16 @@ export function StreamFields({
         'cookies',
         <label className="field">
           <span>Cookies File</span>
-          <input placeholder="youtube.txt" {...text('cookiesFile')} />
-          <small>The name of a file in the cookies folder, inside the configuration folder</small>
+          <select
+            value={form.cookiesFile ?? ''}
+            onChange={(event) => set({ cookiesFile: event.target.value || null })}
+          >
+            <option value="">None</option>
+            {[...files].map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+          <small>Add files under Cookies Files on the Streams page</small>
         </label>
       )}
       {own(

@@ -51,6 +51,16 @@ Removing the entry from the queue lifts that. If a video failed and another stre
 too, that one goes next. Videos the user picked go before automatic ones. History marks what was
 automatic.
 
+**Settings** are all in the interface, and take effect at once. What the environment sets wins and is
+locked there. Only what must exist before the interface does, and the two limits meant to be out of
+its reach (`HARVESTARR_IMPORT_SERIES` and `HARVESTARR_LOCK_FILE`), stay in the environment.
+
+**Moving over.** Settings > Streams imports a `config.yml`. The preview runs the real import and
+rolls it back, so the two can't differ. `stream_harvestarr_config.json` records what the original
+made of a made-up file, and the import must come to the same. Imported streams are not automatic
+unless the user says so, Allow Imports stays off, and nothing is added twice. Sites in the file are
+added to the allowed ones, which the preview shows. The file isn't kept.
+
 **Slowing down.** When a site says so, everything waits, and longer each time until a download
 works. Three refusals (403) in a row also pause everything, for 15 minutes. Queued downloads wait.
 
@@ -68,5 +78,4 @@ vanishes before the import is not mistaken for a success.
 - A match by title can be the wrong video. `ffprobe` and Sonarr judge the file, not its content.
   With automatic on, nobody looks first.
 - One download at a time. A restart ends the current one. Only automatic ones are tried again.
-- Not carried over: reading `config.yml`, which belongs to the migration in Phase 7.
 - Movies are not supported.

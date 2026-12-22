@@ -15,6 +15,8 @@ import {
 } from '../api';
 import { Alert, Label, Loading, PageContent } from '../Components/ui';
 import { formatRelative } from '../format';
+import { CookiesFiles } from './CookiesFiles';
+import { ImportConfig } from './ImportConfig';
 import { ServiceEditor, StreamEditor } from './StreamEditors';
 
 export function Streams() {
@@ -25,6 +27,7 @@ export function Streams() {
   const { data: applications } = useApplications();
   const [editing, setEditing] = useState<Stream | 'new' | null>(null);
   const [sharing, setSharing] = useState<Service | 'new' | null>(null);
+  const [moving, setMoving] = useState(false);
   const locked = status?.demo ?? true;
   const allowed = applications?.some((app) => app.allowImport);
   return (
@@ -38,7 +41,7 @@ export function Streams() {
       </p>
       {status && !status.stagingDirectory && (
         <Alert tone="warning">
-          Downloads are off. Set HARVESTARR_STAGING_DIR to a folder that Sonarr can read too.
+          Downloads are off. Set a staging folder under Settings &gt; General.
         </Alert>
       )}
       {applications && !allowed && (
@@ -98,6 +101,17 @@ export function Streams() {
         {!locked && <AddCard label="Add shared settings" onClick={() => setSharing('new')} />}
       </div>
 
+      <CookiesFiles locked={locked} />
+
+      <h2 className="section-title">Move From Stream Harvestarr</h2>
+      <p className="muted">
+        Takes over the settings in its config.yml: Sonarr, streams, shared settings and options. You
+        see what would change before anything does.
+      </p>
+      <button type="button" className="button" disabled={locked} onClick={() => setMoving(true)}>
+        Import config.yml
+      </button>
+
       <h2 className="section-title">Options</h2>
       {options && <Options key={JSON.stringify(options)} saved={options} locked={locked} />}
       {editing && (
@@ -106,6 +120,7 @@ export function Streams() {
           onClose={() => setEditing(null)}
         />
       )}
+      {moving && <ImportConfig onClose={() => setMoving(false)} />}
       {sharing && (
         <ServiceEditor
           service={sharing === 'new' ? null : sharing}
@@ -132,6 +147,7 @@ function Options({ saved, locked }: { saved: StreamOptions; locked: boolean }) {
     onSuccess: () => client.invalidateQueries({ queryKey: ['streams', 'options'] }),
   });
   const set = (changes: Partial<StreamOptions>) => setForm({ ...form, ...changes });
+  const changed = JSON.stringify(form) !== JSON.stringify(saved);
   const seconds = (
     key: 'sleepRequests' | 'downloadDelay' | 'rateLimitSleep' | 'backoffMax',
     label: string,
@@ -213,7 +229,7 @@ function Options({ saved, locked }: { saved: StreamOptions; locked: boolean }) {
         )}
         {seconds('backoffMax', 'Longest Pause in Seconds', 'No pause is longer than this')}
         {save.error && <Alert tone="danger">{save.error.message}</Alert>}
-        <button type="submit" className="button button-primary" disabled={save.isPending}>
+        <button type="submit" className="button button-primary" disabled={save.isPending || !changed}>
           Save Options
         </button>
       </fieldset>

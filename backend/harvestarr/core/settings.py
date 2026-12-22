@@ -1,4 +1,7 @@
-"""Process settings, read once from HARVESTARR_* environment variables."""
+"""Process settings, read once from HARVESTARR_* environment variables.
+
+Those in EDITABLE can also be changed in the interface, unless the environment sets them.
+"""
 
 import re
 from functools import lru_cache
@@ -7,13 +10,15 @@ from pathlib import Path
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+EDITABLE = ("scan_interval_minutes", "log_level", "staging_dir", "stream_domains")
+
 
 def _split(text: str) -> list[str]:
     return [part.strip() for part in text.split(",") if part.strip()]
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="HARVESTARR_")
+    model_config = SettingsConfigDict(env_prefix="HARVESTARR_", env_ignore_empty=True)
 
     config_dir: Path = Path("/config")
     host: str = "127.0.0.1"

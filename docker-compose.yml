@@ -10,8 +10,6 @@ services:
       TZ: ${TZ:-Etc/UTC}
       # HARVESTARR_URL_BASE: /harvestarr
       # HARVESTARR_TRUSTED_PROXIES: 172.18.0.2
-      # For streams only. Sonarr must be able to read the same folder.
-      # HARVESTARR_STAGING_DIR: /staging
     volumes:
       - ./config:/config
       # - ./staging:/staging

@@ -141,7 +141,7 @@ class Downloader:
                 finding, application = self._load(session, finding_id)
                 stream = session.get(Stream, stream_id)
             if self.staging is None:
-                raise RefusedError("Set HARVESTARR_STAGING_DIR first")
+                raise RefusedError("Set a staging folder under Settings > General first")
             if stream is None or not stream.enabled:
                 raise RefusedError("This stream has been removed or turned off")
             if reason := self._searcher.refusal(application, finding, "import"):

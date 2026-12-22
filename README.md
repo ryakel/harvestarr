@@ -51,8 +51,11 @@ containers with tiny libraries (`make contract`). Older versions are not support
 
 ### Streams
 
-1. Give Harvestarr and Sonarr the same extra folder, writable by Harvestarr, and set
-   `HARVESTARR_STAGING_DIR` to it. It must not be inside your library.
+Coming from Stream Harvestarr? Under Settings > Streams, choose Import config.yml. It shows what
+would change first. Stop Stream Harvestarr before you make streams automatic, or both will download.
+
+1. Give Harvestarr and Sonarr the same extra folder, writable by Harvestarr, and enter it as the
+   Staging Folder under Settings > General. It must not be inside your library.
 2. Under Settings > Applications, turn on Allow Imports for Sonarr. If Sonarr sees the folder at
    another path, enter that path there.
 3. Under Settings > Streams, add a series and its channel or playlist. Test shows which missing
@@ -63,23 +66,26 @@ containers with tiny libraries (`make contract`). Older versions are not support
    first: a wrong match would be imported as that episode.
 
 It does what Stream Harvestarr does, with the same matching rules. What differs is listed in
-[ADR 7](docs/adr/0007-streaming.md). For videos that need a login, put a cookies file in
-`config/cookies`, or enter a username and password for sites that take one. Only download what you
+[ADR 7](docs/adr/0007-streaming.md). For videos that need a login, add a
+cookies file under Settings > Streams, or enter a username and password for sites that take one. Only download what you
 are allowed to.
 
 ### Settings
+
+Almost everything is set in the interface. These environment variables remain. The first four are
+also under Settings > General, and setting one here locks it there.
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `HARVESTARR_STAGING_DIR` | empty | Where videos wait for Sonarr. Streams are off without it |
 | `HARVESTARR_STREAM_DOMAINS` | `youtube.com,youtu.be` | Sites that streams may use |
+| `HARVESTARR_SCAN_INTERVAL_MINUTES` | `60` | Time between scans, at least 5 |
+| `HARVESTARR_LOG_LEVEL` | `INFO` | Log level |
 | `HARVESTARR_IMPORT_SERIES` | empty | If set, only these series are ever imported, whatever the interface says. Such as `tvdb-series:12345`, separated by commas |
 | `HARVESTARR_LOCK_FILE` | empty | An existing file. While another program holds a lock on it, no download or import starts |
 | `HARVESTARR_URL_BASE` | empty | Path when behind a reverse proxy, such as `/harvestarr` |
 | `HARVESTARR_TRUSTED_PROXIES` | `127.0.0.1` | Proxies whose `X-Forwarded-*` headers are believed |
-| `HARVESTARR_SCAN_INTERVAL_MINUTES` | `60` | Time between scans, at least 5 |
 | `HARVESTARR_PORT` | `8790` | Port |
-| `HARVESTARR_LOG_LEVEL` | `INFO` | Log level |
 
 ## Monitoring
 

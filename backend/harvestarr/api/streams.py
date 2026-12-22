@@ -115,9 +115,10 @@ def _out(stream: Stream, application_name: str, service: StreamService | None) -
     )
 
 
-def _save(
-    request: Request, db: Db, config: Config, stream: Stream, body: StreamIn, stored: Stream | None
-) -> StreamOut:
+def store_stream(
+    db: Db, config: Config, stream: Stream, body: StreamIn, stored: Stream | None
+) -> StreamService | None:
+    """Check and store it, without committing. Return its service."""
     with db.no_autoflush:
         service = _apply(db, config, stream, body, stored)
         twin = db.scalar(
@@ -132,6 +133,14 @@ def _save(
     if twin is not None:
         raise HTTPException(409, f"{stream.series_title} already has this stream")
     db.add(stream)
+    db.flush()
+    return service
+
+
+def _save(
+    request: Request, db: Db, config: Config, stream: Stream, body: StreamIn, stored: Stream | None
+) -> StreamOut:
+    service = store_stream(db, config, stream, body, stored)
     db.commit()
     if stream.enabled and stream.automatic:
         request.app.state.automatic.request(stream.application_id)

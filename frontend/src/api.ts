@@ -406,6 +406,39 @@ export interface StreamOptions {
   backoffMax: number;
 }
 
+export interface GeneralSettings {
+  scanIntervalMinutes: number;
+  logLevel: string;
+  stagingDir: string | null;
+  streamDomains: string[];
+  locked: string[];
+}
+
+export interface CookiesFile {
+  name: string;
+  changedAt: string;
+}
+
+export interface ImportReport {
+  changes: string[];
+  unchanged: string[];
+  skipped: string[];
+  notes: string[];
+  again: boolean;
+}
+
+export const useGeneralSettings = () =>
+  useQuery({
+    queryKey: ['general'],
+    queryFn: () => get<GeneralSettings>('system/settings'),
+  });
+
+export const useCookies = () =>
+  useQuery({
+    queryKey: ['streams', 'cookies'],
+    queryFn: () => get<CookiesFile[]>('stream/cookies'),
+  });
+
 export const useServices = () =>
   useQuery({
     queryKey: ['streams', 'services'],

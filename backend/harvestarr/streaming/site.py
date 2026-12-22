@@ -71,7 +71,7 @@ def check_url(url: str, domains: list[str]) -> str:
     if not any(parts.hostname == d or parts.hostname.endswith(f".{d}") for d in domains):
         raise ValueError(
             f"{parts.hostname} is not an allowed site. Allowed: {', '.join(domains)}. "
-            "HARVESTARR_STREAM_DOMAINS changes this"
+            "Settings > General changes this"
         )
     return url.strip()
 
@@ -117,7 +117,7 @@ class YtDlp:
         clock: Callable[[], float] = time.monotonic,
         site_options: Callable[[], SiteOptions] = SiteOptions,
     ):
-        self._domains = domains
+        self.domains = domains
         self._cookies_dir = cookies_dir
         self._cache_dir = cache_dir
         self._clock = clock
@@ -164,7 +164,7 @@ class YtDlp:
                 reason = "It is a live stream"
             elif not incomplete:
                 try:
-                    check_url(info.get("webpage_url") or "", self._domains)
+                    check_url(info.get("webpage_url") or "", self.domains)
                 except ValueError as error:
                     reason = str(error)
             if reason:
@@ -223,7 +223,7 @@ class YtDlp:
 
     def _check(self, url: str) -> None:
         try:
-            check_url(url, self._domains)  # the list of sites may be shorter than it was
+            check_url(url, self.domains)  # the list of sites may be shorter than it was
         except ValueError as error:
             raise StreamError(str(error)) from error
 
@@ -309,7 +309,7 @@ class YtDlp:
         if not is_single_video(entry) or is_short(page):
             return False
         try:
-            check_url(page, self._domains)
+            check_url(page, self.domains)
         except ValueError:
             return False
         return True

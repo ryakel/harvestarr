@@ -111,7 +111,7 @@ def test_it_is_off_until_allowed(setup):
     with pytest.raises(RefusedError, match="turned off"):
         setup.start()
     setup.downloader.staging = None
-    with pytest.raises(RefusedError, match="HARVESTARR_STAGING_DIR"):
+    with pytest.raises(RefusedError, match="staging folder"):
         setup.start()
 
 

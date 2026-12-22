@@ -11,12 +11,14 @@ What to know when running Harvestarr:
 - With Allow Searches on, anyone signed in or holding the API key can start searches in that
   application and hand it releases, which may download files. It is off by default.
 - With Allow Imports on, they can also have Harvestarr download videos from the sites in
-  `HARVESTARR_STREAM_DOMAINS` and have Sonarr import them. It is off by default, and never replaces
+  Allowed Sites and have Sonarr import them. It is off by default, and never replaces
   a file that Sonarr already had when Harvestarr checked. For a stream set to automatic, this
   happens after each scan without anyone asking. `HARVESTARR_IMPORT_SERIES` limits all of it to the
   series you name, and can't be changed from the interface.
-- Cookies files in `/config/cookies` give access to the account they came from. Harvestarr only
-  reads them. Use a separate account.
+- Cookies files in `/config/cookies` give access to the account they came from. The API
+  takes them in but never returns their contents. Use a separate account.
+- A signed-in user can change the allowed sites and the staging folder. Set
+  `HARVESTARR_STREAM_DOMAINS` and `HARVESTARR_STAGING_DIR` to prevent that.
 - Usernames and passwords for streaming sites are stored unencrypted in the same database. The API
   never returns a password, and won't reuse one for another site or user.
 - Grabbing a release gives Sonarr or Radarr a Prowlarr link containing Prowlarr's API key, and they
