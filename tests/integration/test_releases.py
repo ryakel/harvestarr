@@ -1,13 +1,24 @@
 """Interactive search and handing a release over."""
 
+import time
+
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from test_api import LOGIN, add, make, wait_for_scan
+from test_api import LOGIN, add, make
 
 from harvestarr.integrations.client import UpstreamError
 from harvestarr.integrations.search import SearchClient
 from harvestarr.releases import Offers
+
+
+def wait_for_findings(client, kind):
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        if client.get(f"/api/v1/wanted/{kind}").json()["records"]:
+            return
+        time.sleep(0.05)
+    raise AssertionError(f"no {kind} was found")
 
 
 @pytest.fixture
@@ -31,7 +42,9 @@ def app(tmp_path, upstream):
             "apiKey": "demo",
         }
         client.source_id = client.post("/api/v1/source", json=source).json()["id"]
-        wait_for_scan(client, 2)
+        # Not a number of scans: saving an application starts another scan of the same one.
+        for kind in ("movie", "episode"):
+            wait_for_findings(client, kind)
         yield client
 
 

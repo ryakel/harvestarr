@@ -93,6 +93,14 @@ class RealApp:
         job = self.call("POST", "command", json={"name": name, **body})["id"]
         wait_until(lambda: self.get(f"command/{job}")["status"] == "completed", name)
 
+    def settle(self) -> None:
+        """Wait for the refresh that adding something starts. A rescan during it can be lost."""
+        busy = ("queued", "started")
+        wait_until(
+            lambda: not any(c["status"] in busy for c in self.get("command")),
+            f"{self.kind} to settle",
+        )
+
     def make_file(self, path: str) -> None:
         folder = path.rsplit("/", 1)[0]
         script = 'mkdir -p "$1" && head -c 2000000 /dev/urandom > "$2" && chmod -R a+rwX "$1"'
@@ -162,6 +170,7 @@ def real_radarr(docker_run):
         )  # fmt: skip
 
     owned = add(BACK_TO_THE_FUTURE[0])
+    app.settle()
     app.make_file(f"{owned['path']}/Back to the Future (1985) Bluray-1080p.mkv")
     app.command("RescanMovie", movieId=owned["id"])
     wait_until(lambda: app.get(f"movie/{owned['id']}")["hasFile"], "the movie file")
@@ -251,6 +260,7 @@ def real_sonarr(docker_run):
         },
     )  # fmt: skip
     wait_until(lambda: len(app.get("episode", seriesId=show["id"])) >= 14, "episodes")
+    app.settle()
     app.make_file(f"{show['path']}/Season 1/Firefly - S01E01 - Bluray-1080p.mkv")
     app.command("RescanSeries", seriesId=show["id"])
 
