@@ -48,6 +48,19 @@ class Application(Base):
     allow_search: Mapped[bool] = mapped_column(default=False, server_default=false())
 
 
+class Source(Base):
+    """Somewhere to look for releases."""
+
+    __tablename__ = "sources"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16))  # prowlarr
+    name: Mapped[str] = mapped_column(String(100), unique=True)
+    base_url: Mapped[str]
+    api_key: Mapped[str]
+    enabled: Mapped[bool] = mapped_column(default=True)
+
+
 class Finding(Base):
     """One missing movie or episode. Rows are updated in place, never duplicated."""
 
@@ -147,8 +160,9 @@ class Action(Base):
     application_name: Mapped[str]
     finding_key: Mapped[str]
     title: Mapped[str]
-    kind: Mapped[str] = mapped_column(String(16))  # search
+    kind: Mapped[str] = mapped_column(String(16))  # search | grab
     status: Mapped[str] = mapped_column(String(16))  # sending | sent | refused | failed | unknown
+    release_title: Mapped[str | None]  # for a grab
     message: Mapped[str | None]
     requested_at: Mapped[datetime]
 

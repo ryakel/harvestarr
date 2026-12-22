@@ -55,6 +55,7 @@ function useSections(): Section[] {
       prefix: '/settings',
       children: [
         { title: 'Applications', to: '/settings/applications' },
+        { title: 'Sources', to: '/settings/sources' },
         { title: 'General', to: '/settings/general' },
         { title: 'UI', to: '/settings/ui' },
       ],

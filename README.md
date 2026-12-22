@@ -3,7 +3,7 @@
 Harvestarr finds what your Sonarr and Radarr libraries are missing and explains why.
 
 **Status: early development.** Harvestarr only reads from Sonarr and Radarr, unless you allow
-searches. It never adds or deletes anything in them, or changes what is monitored.
+searches and grabs. It never adds or deletes anything in them, or changes what is monitored.
 
 - **Missing Movies**: movies with no file, and collection entries Radarr doesn't track
 - **Missing Episodes**: aired episodes with no file, including specials
@@ -11,6 +11,8 @@ searches. It never adds or deletes anything in them, or changes what is monitore
 - **Why?**: every item shows what was checked, what is uncertain and what you can do next
 - **Search**: once you allow it for an application, have Sonarr or Radarr look for an item.
   Harvestarr first rechecks the item and the queue, and lists every attempt in History
+- **Interactive Search**: see what your Prowlarr indexers have for an item and pick a release.
+  Sonarr or Radarr then downloads and imports it, if it meets their own rules
 - **Exclusions**: hide a movie, an episode or a whole collection, and it stays hidden
 
 If Sonarr or Radarr is offline, half-answers, or suddenly claims to be empty, Harvestarr
@@ -29,7 +31,8 @@ To see how it handles an outage, run this and then choose Scan Now:
 
     curl -X POST 'http://127.0.0.1:17878/_fault?mode=offline'
 
-Other modes: `empty`, `unauthorized`, `truncated-queue`, `client-lost`, `client-down`, `none`.
+Other modes: `empty`, `unauthorized`, `truncated-queue`, `client-lost`, `client-down`, `none`. The demo
+Prowlarr on port 19696 also has `indexer-paused`.
 
 ## Run it for real
 
@@ -37,9 +40,10 @@ Other modes: `empty`, `unauthorized`, `truncated-queue`, `client-lost`, `client-
     PUID=$(id -u) PGID=$(id -g) docker compose up -d --build
 
 Open http://127.0.0.1:8790 and create the login straight away: until you do, anyone who can
-reach the page can create it. Then add Sonarr and Radarr under Settings > Applications.
+reach the page can create it. Then add Sonarr and Radarr under Settings > Applications,
+and Prowlarr under Settings > Sources. Use a Prowlarr URL that Sonarr and Radarr can reach too.
 
-Tested against real Sonarr 4.0.6 and 4.0.20, and Radarr 5.8.3 and 7.0.3, in disposable
+Tested against real Sonarr 4.0.6 and 4.0.20, Radarr 5.8.3 and 7.0.3, and Prowlarr 2.0.5 and 3.2.1, in disposable
 containers with tiny libraries (`make contract`). Older versions are not supported.
 
 | Variable | Default | Meaning |

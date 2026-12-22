@@ -185,6 +185,7 @@ export function Modal(props: {
   title: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
+  wide?: boolean;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -197,7 +198,7 @@ export function Modal(props: {
   return (
     <dialog
       ref={dialog}
-      className="modal"
+      className={`modal ${props.wide ? 'modal-wide' : ''}`}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();

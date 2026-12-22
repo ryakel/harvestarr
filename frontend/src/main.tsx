@@ -14,6 +14,7 @@ import { Login } from './Login';
 import { History } from './Activity/History';
 import { applyTheme, storedTheme } from './preferences';
 import { Applications } from './Settings/Applications';
+import { Sources } from './Settings/Sources';
 import { General, UiSettings } from './Settings/General';
 import { Events, Status, Tasks } from './System/System';
 import { Collections } from './Wanted/Collections';
@@ -55,6 +56,7 @@ function App() {
         <Route path="/wanted/collections" element={<Collections />} />
         <Route path="/activity/history" element={<History />} />
         <Route path="/settings/applications" element={<Applications />} />
+        <Route path="/settings/sources" element={<Sources />} />
         <Route path="/settings/general" element={<General />} />
         <Route path="/settings/ui" element={<UiSettings />} />
         <Route path="/system/status" element={<Status />} />

@@ -85,6 +85,16 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_POST(self):
+        """Accept any upload. It is not added to the queue."""
+        self.rfile.read(int(self.headers["Content-Length"]))
+        body = json.dumps({"status": True, "nzo_ids": ["job-added"]}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def log_message(self, *args):
         pass
 

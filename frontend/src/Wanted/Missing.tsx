@@ -6,6 +6,7 @@ import {
   faMagnifyingGlass,
   faRotateLeft,
   faTableColumns,
+  faUser,
 } from '@fortawesome/free-solid-svg-icons';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
@@ -16,6 +17,7 @@ import {
   useHealth,
   useScan,
   useSearch,
+  useSources,
   useTasks,
   useWanted,
 } from '../api';
@@ -32,9 +34,10 @@ import {
   ToolbarButton,
   ToolbarMenu,
 } from '../Components/ui';
-import { ACTION_STATUS, episodeNumber, formatDate, formatRelative, statusOf } from '../format';
+import { actionStatus, episodeNumber, formatDate, formatRelative, statusOf } from '../format';
 import { useStored } from '../preferences';
 import { FindingDetails } from './FindingDetails';
+import { InteractiveSearch } from './InteractiveSearch';
 
 const FILTERS: Choice[] = [
   { value: 'wanted', label: 'Wanted Now' },
@@ -188,6 +191,9 @@ export function Missing({ kind }: { kind: 'movie' | 'episode' }) {
   const scan = useScan();
   const exclude = useExclude();
   const searching = useSearch();
+  const [browsing, setBrowsing] = useState<Finding | null>(null);
+  const { data: sources } = useSources();
+  const canBrowse = sources?.some((source) => source.enabled);
   const { data: applications } = useApplications();
   const searchable = applications?.some(
     (app) => app.allowSearch && app.kind === (kind === 'movie' ? 'radarr' : 'sonarr')
@@ -231,6 +237,13 @@ export function Missing({ kind }: { kind: 'movie' | 'episode' }) {
               label={`Search for ${row.title}`}
               onClick={() => searching.mutate([row.id])}
               disabled={searching.isPending}
+            />
+          )}
+          {row.canSearch && !row.excluded && canBrowse && (
+            <IconButton
+              icon={faUser}
+              label={`Interactive search for ${row.title}`}
+              onClick={() => setBrowsing(row)}
             />
           )}
           <IconButton
@@ -325,8 +338,8 @@ export function Missing({ kind }: { kind: 'movie' | 'episode' }) {
       )}
       {searching.error && <Alert tone="danger">{searching.error.message}</Alert>}
       {searching.data?.map((action) => (
-        <Alert key={action.id} tone={ACTION_STATUS[action.status].tone}>
-          <strong>{action.title}</strong>: {ACTION_STATUS[action.status].text}. {action.message}
+        <Alert key={action.id} tone={actionStatus(action).tone}>
+          <strong>{action.title}</strong>: {actionStatus(action).text}. {action.message}
         </Alert>
       ))}
       {scan.error && <Alert tone="danger">{scan.error.message}</Alert>}
@@ -356,6 +369,7 @@ export function Missing({ kind }: { kind: 'movie' | 'episode' }) {
           />
         </>
       )}
+      {browsing && <InteractiveSearch finding={browsing} onClose={() => setBrowsing(null)} />}
       {open && <FindingDetails finding={open} onClose={() => setOpen(null)} />}
       {options && (
         <TableOptions

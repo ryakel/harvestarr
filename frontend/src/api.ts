@@ -115,7 +115,8 @@ export interface Action {
   id: number;
   applicationName: string;
   title: string;
-  kind: 'search';
+  kind: 'search' | 'grab';
+  releaseTitle: string | null;
   status: 'sending' | 'sent' | 'refused' | 'failed' | 'unknown';
   message: string | null;
   requestedAt: string;
@@ -240,7 +241,7 @@ export function useRefreshAfterScans() {
   const previous = useRef(stamp);
   useEffect(() => {
     if (previous.current !== undefined && stamp !== previous.current) {
-      void client.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'tasks' });
+      void client.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'tasks' && query.queryKey[0] !== 'releases' });
     }
     previous.current = stamp;
   }, [client, stamp]);
@@ -262,6 +263,52 @@ export function useSearch() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (findingIds: number[]) => request<Action[]>('POST', 'search', { findingIds }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['history'] }),
+  });
+}
+
+export interface Source {
+  id: number;
+  kind: 'prowlarr';
+  name: string;
+  baseUrl: string;
+  enabled: boolean;
+}
+
+export const useSources = () =>
+  useQuery({ queryKey: ['sources'], queryFn: () => get<Source[]>('source') });
+
+export interface Release {
+  /** Absent when it can't be grabbed on its own. */
+  id: string | null;
+  title: string;
+  indexer: string;
+  protocol: 'usenet' | 'torrent';
+  publishedAt: string;
+  size: number;
+  seeders: number | null;
+  quality: string | null;
+}
+
+export const useReleases = (findingId: number) =>
+  useQuery({
+    queryKey: ['releases', findingId],
+    queryFn: () =>
+      get<{ releases: Release[]; unrelated: number; problems: string[] }>(
+        `release?findingId=${findingId}`
+      ),
+    // Every request queries all indexers, so never repeat one unasked.
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+
+export function useGrab() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (releaseId: string) => request<Action>('POST', 'release', { releaseId }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['history'] }),
   });
 }

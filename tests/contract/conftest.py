@@ -1,6 +1,6 @@
-"""Disposable, real Sonarr and Radarr containers.
+"""Disposable, real Sonarr, Radarr and Prowlarr containers.
 
-Nothing is mounted from the host except the download client stub, and every container and
+Nothing is mounted from the host except the two stubs, and every container and
 network is removed afterwards. Titles are well-known public ones; their metadata comes from
 the same online services the applications always use.
 """
@@ -18,14 +18,17 @@ import pytest
 IMAGES = {
     "sonarr": os.environ.get("SONARR_IMAGE", "linuxserver/sonarr:4.0.20"),
     "radarr": os.environ.get("RADARR_IMAGE", "linuxserver/radarr:7.0.3"),
+    "prowlarr": os.environ.get("PROWLARR_IMAGE", "linuxserver/prowlarr:3.2.1"),
 }
 PORTS = {"sonarr": 8989, "radarr": 7878}
 STUB = Path(__file__).with_name("sab_stub.py")
+INDEXER_STUB = Path(__file__).with_name("newznab_stub.py")
 
 FIREFLY = 78874  # TVDB. Ended in 2002, so it does not change
 BACK_TO_THE_FUTURE = (105, 165, 196)  # TMDB. A finished trilogy
 AVATAR_5 = 393209  # TMDB. Not due until 2031
 LOOSE_MOVIE = 19185  # TMDB. Night of the Living Dead (1990), in no collection
+CASABLANCA = 289  # TMDB. The 1942 film. Added and removed by one test
 
 
 def docker(*args: str) -> str:
@@ -89,6 +92,14 @@ class RealApp:
     def command(self, name: str, **body) -> None:
         job = self.call("POST", "command", json={"name": name, **body})["id"]
         wait_until(lambda: self.get(f"command/{job}")["status"] == "completed", name)
+
+    def settle(self) -> None:
+        """Wait for the refresh that adding something starts. A rescan during it can be lost."""
+        busy = ("queued", "started")
+        wait_until(
+            lambda: not any(c["status"] in busy for c in self.get("command")),
+            f"{self.kind} to settle",
+        )
 
     def make_file(self, path: str) -> None:
         folder = path.rsplit("/", 1)[0]
@@ -159,6 +170,7 @@ def real_radarr(docker_run):
         )  # fmt: skip
 
     owned = add(BACK_TO_THE_FUTURE[0])
+    app.settle()
     app.make_file(f"{owned['path']}/Back to the Future (1985) Bluray-1080p.mkv")
     app.command("RescanMovie", movieId=owned["id"])
     wait_until(lambda: app.get(f"movie/{owned['id']}")["hasFile"], "the movie file")
@@ -169,7 +181,58 @@ def real_radarr(docker_run):
         lambda: any(len(c["movies"]) >= 3 for c in app.get("collection")), "collection members"
     )
     app.add_download_client()
+    app.add_movie = add
     return app
+
+
+class RealProwlarr:
+    """Prowlarr with one stub indexer. `url` is how other containers reach it."""
+
+    def __init__(self, network: str, run: str, titles: tuple[str, ...]):
+        self.api_key = secrets.token_hex(16)
+        self.name = f"hv-{run}-prowlarr"
+        self.indexer = f"hv-{run}-indexer"
+        docker(
+            "run", "-d", "--name", self.indexer, "--network", network,
+            "-v", f"{INDEXER_STUB}:/stub.py:ro", "python:3.14-alpine",
+            "python", "/stub.py", f"{self.indexer}:8080", *titles,
+        )  # fmt: skip
+        docker(
+            "run", "-d", "--name", self.name, "--network", network,
+            "-p", "127.0.0.1::9696",
+            "-e", f"PROWLARR__AUTH__APIKEY={self.api_key}",
+            "-e", "PROWLARR__AUTH__METHOD=External",
+            IMAGES["prowlarr"],
+        )  # fmt: skip
+        self.url = f"http://{self.name}:9696"
+        self.root = f"http://{docker('port', self.name, '9696').splitlines()[0]}"
+        http = httpx.Client(
+            base_url=f"{self.root}/api/v1/", headers={"X-Api-Key": self.api_key}, timeout=60
+        )
+        wait_until(lambda: http.get("system/status").status_code == 200, "prowlarr to start")
+        schemas = http.get("indexer/schema").json()
+        schema = next(item for item in schemas if item["name"] == "Generic Newznab")
+        for field in schema["fields"]:
+            if field["name"] == "baseUrl":
+                field["value"] = f"http://{self.indexer}:8080"
+        profile = http.get("appprofile").json()[0]["id"]
+        body = schema | {"name": "Stub", "enable": True, "appProfileId": profile}
+        response = http.post("indexer", json=body)
+        assert response.is_success, response.text
+
+
+@pytest.fixture(scope="session")
+def real_prowlarr(docker_run):
+    run, network = docker_run
+    return RealProwlarr(
+        network, run,
+        (
+            "Firefly.S01E06.1080p.BluRay.x264-TEST",
+            "Firefly.S01E02.1080p.BluRay.x264-TEST",
+            "Casablanca.1942.1080p.BluRay.x264-TEST",
+            "Night.of.the.Living.Dead.1990.1080p.BluRay.x264-TEST",
+        ),
+    )  # fmt: skip
 
 
 @pytest.fixture(scope="session")
@@ -197,6 +260,7 @@ def real_sonarr(docker_run):
         },
     )  # fmt: skip
     wait_until(lambda: len(app.get("episode", seriesId=show["id"])) >= 14, "episodes")
+    app.settle()
     app.make_file(f"{show['path']}/Season 1/Firefly - S01E01 - Bluray-1080p.mkv")
     app.command("RescanSeries", seriesId=show["id"])
 

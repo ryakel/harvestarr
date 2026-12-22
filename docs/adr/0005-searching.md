@@ -7,8 +7,8 @@
 rules. Harvestarr never searches by itself.
 
 - **Off by default**, and turned on per application with Allow Searches.
-- **One permitted write.** `SearchOnlyTransport` checks the request itself, and lets out only a
-  search command for exactly one id. Scans still use the GET-only client.
+- **One permitted write.** `ActionTransport` checks the request itself, and lets out only a
+  search command for exactly one id. ADR 6 later added a second. Scans still use the GET-only client.
 - **Rechecked immediately before sending:** the application, its queue, and that the item is the
   same one and still has no file. If any of that can't be read, nothing is sent.
 - **Refused** when the item is queued, its queue state is unknown, it is not out yet, or it was

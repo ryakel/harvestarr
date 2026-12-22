@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import AfterValidator, Field
 from sqlalchemy import select
 
-from ..database.models import Application
+from ..database.models import Application, Source
 from ..integrations.arr import check_identity
 from ..integrations.client import ArrClient, UpstreamError, validate_base_url
 from .deps import ApiModel, Db, not_in_demo
@@ -59,7 +59,7 @@ def _check_name(db: Db, name: str, own_id: int | None = None) -> None:
         raise HTTPException(409, f'An application named "{name}" already exists')
 
 
-def _key_for(stored: Application, body: ApplicationIn) -> str:
+def key_for(stored: Application | Source, body: ApplicationIn) -> str:
     """Reuse the stored key only for the address it was entered for.
 
     Otherwise anyone with a session could read the key back by pointing the
@@ -96,7 +96,7 @@ def update(application_id: int, body: ApplicationIn, request: Request, db: Db) -
     _check_name(db, body.name, application_id)
     if body.kind != application.kind:
         raise HTTPException(400, "Add a new application instead of changing the type")
-    application.api_key = _key_for(application, body)
+    application.api_key = key_for(application, body)
     application.name = body.name
     application.base_url = body.base_url
     application.enabled = body.enabled
@@ -114,7 +114,7 @@ def delete(application_id: int, db: Db) -> None:
 
 @router.post("/test", dependencies=[Depends(not_in_demo)])
 def test(body: TestIn, db: Db) -> TestOut:
-    api_key = _key_for(_find(db, body.id), body) if body.id is not None else body.api_key
+    api_key = key_for(_find(db, body.id), body) if body.id is not None else body.api_key
     if not api_key:
         raise HTTPException(400, "Enter an API key")
     try:

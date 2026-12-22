@@ -154,10 +154,41 @@ def test_searching_is_opt_in(page, library):
     button.click()
     expect(page.get_by_text("Search Started")).to_be_visible()
     button.click()
-    expect(page.get_by_text("It was searched for in the last 10 minutes")).to_be_visible()
+    expect(page.get_by_text("This was already done in the last 10 minutes")).to_be_visible()
     # Already in the queue, so there is nothing to offer.
     expect(row(page, "Saltmarsh Rising")).to_be_visible()
     expect(page.get_by_role("button", name="Search for Saltmarsh Rising")).to_have_count(0)
 
     page.get_by_role("link", name="Activity").click()
     expect(page.get_by_role("row").filter(has_text="Glass Harbor (2024)")).to_have_count(2)
+
+
+def test_interactive_search(page, library, upstream):
+    api, url = page.context.request, library.url
+    prowlarr = upstream("prowlarr")
+    page.goto(f"{url}/settings/sources")
+    page.get_by_role("button", name="Add source").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("URL").fill(prowlarr.url)
+    dialog.get_by_label("API Key").fill("demo")
+    dialog.get_by_role("button", name="Test").click()
+    expect(dialog.get_by_role("status")).to_contain_text("Connected to version")
+    dialog.get_by_role("button", name="Save").click()
+    expect(dialog).to_be_hidden()
+
+    sonarr = next(a for a in api.get(f"{url}/api/v1/application").json() if a["kind"] == "sonarr")
+    body = {"kind": "sonarr", "name": "Sonarr", "baseUrl": sonarr["baseUrl"], "allowSearch": True}
+    assert api.put(f"{url}/api/v1/application/{sonarr['id']}", data=body).ok
+
+    page.goto(f"{url}/wanted/episodes")
+    page.get_by_role("button", name="Interactive search for Low Tide").click()
+    expect(dialog.get_by_role("row")).to_have_count(4)  # heading and three releases
+    expect(dialog.get_by_text("Has Other Episodes")).to_have_count(1)
+    expect(dialog.get_by_text("1 other result left out")).to_be_visible()
+    title = dialog.locator("td.release-title").first
+    assert title.bounding_box()["width"] >= 260, "titles must stay readable"
+    grab = dialog.get_by_role("button", name="Grab Harbor.Lights.S02E05.1080p")
+    grab.click()
+    expect(dialog.get_by_text("Accepted for download")).to_be_visible()
+    expect(grab).to_be_disabled()
+    assert len(library.sonarr.state.pushed) == 1

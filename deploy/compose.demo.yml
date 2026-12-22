@@ -21,6 +21,7 @@ services:
       HARVESTARR_DEMO: "true"
       HARVESTARR_DEMO_SONARR_URL: http://upstreams:18989
       HARVESTARR_DEMO_RADARR_URL: http://upstreams:17878
+      HARVESTARR_DEMO_PROWLARR_URL: http://upstreams:19696
     tmpfs:
       - /config:uid=1000,gid=1000
     ports:
