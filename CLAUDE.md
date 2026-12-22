@@ -23,6 +23,7 @@ Harvestarr reads Sonarr and Radarr, works out what is missing, and explains it.
     make demo    # everything, with synthetic data, on :8790
     make test
     make lint    # run before committing
+    make contract  # after changing an adapter; real Sonarr and Radarr, needs Docker
 
 For frontend work, run `make demo` and, in another terminal, `cd frontend && npm run dev`.
 
