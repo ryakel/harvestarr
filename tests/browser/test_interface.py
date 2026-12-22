@@ -1,0 +1,138 @@
+import pytest
+from playwright.sync_api import expect
+
+
+def row(page, title):
+    return page.get_by_role("row").filter(has=page.get_by_role("button", name=title, exact=True))
+
+
+def choose_filter(page, name):
+    page.get_by_role("button", name="Filter").click()
+    page.get_by_role("menuitemradio", name=name, exact=True).click()
+
+
+@pytest.mark.parametrize("url_base", ["", "/harvestarr"])
+def test_first_run_to_first_result(page, harvestarr, upstream, url_base):
+    radarr = upstream("radarr")
+    page.goto(harvestarr(url_base=url_base) + url_base + "/")
+
+    page.get_by_label("Username").fill("owner")
+    page.get_by_label("Password").fill("correct horse")
+    page.get_by_role("button", name="Create Login").click()
+
+    page.get_by_role("link", name="Add one").click()
+    page.get_by_role("button", name="Add application").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Type").select_option("radarr")
+    dialog.get_by_label("URL").fill(radarr.url)
+    dialog.get_by_label("API Key").fill("wrong")
+    dialog.get_by_role("button", name="Test").click()
+    expect(dialog.get_by_role("alert")).to_contain_text("API key was rejected")
+    dialog.get_by_label("API Key").fill("demo")
+    dialog.get_by_role("button", name="Test").click()
+    expect(dialog.get_by_role("status")).to_contain_text("Connected to version")
+    dialog.get_by_role("button", name="Save").click()
+    expect(dialog).to_be_hidden()
+
+    page.get_by_role("link", name="Wanted").click()
+    expect(row(page, "Glass Harbor")).to_be_visible()
+    page.reload()
+    expect(row(page, "Glass Harbor")).to_be_visible()
+
+
+def test_login_and_logout(page, library):
+    page.goto(f"{library.url}/wanted/movies")
+    page.get_by_role("button", name="Log Out").click()
+    page.get_by_label("Username").fill("owner")
+    expect(page.get_by_text("Glass Harbor")).to_have_count(0)
+    page.get_by_label("Password").fill("wrong password")
+    page.get_by_role("button", name="Log In").click()
+    expect(page.get_by_role("alert")).to_have_text("Incorrect username or password")
+    page.get_by_label("Password").fill("correct horse")
+    page.get_by_role("button", name="Log In").click()
+    expect(page.get_by_role("button", name="Log Out")).to_be_visible()
+
+
+def test_monitored_and_unmonitored_are_told_apart(page, library):
+    page.goto(f"{library.url}/wanted/movies")
+    wanted = row(page, "The Cartographer: Edge of the Map")
+    expect(wanted.get_by_role("img", name="Monitored", exact=True)).to_be_visible()
+    expect(row(page, "Midnight Bakery 2: Proof")).to_have_count(0)
+
+    choose_filter(page, "Unmonitored")
+    unwanted = row(page, "Midnight Bakery 2: Proof")
+    expect(unwanted.get_by_role("img", name="Not monitored")).to_be_visible()
+    expect(wanted).to_have_count(0)
+
+
+def test_an_item_explains_itself(page, library):
+    page.goto(f"{library.url}/wanted/movies")
+    page.get_by_role("button", name="Why is The Long Way to Marrow missing?").click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog).to_contain_text("Radarr tracks this movie but has no file for it.")
+    expect(dialog).to_contain_text("Movie title mismatch, manual import required")
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+
+
+def test_exclusions_survive_a_scan_and_a_reload(page, library):
+    page.goto(f"{library.url}/wanted/episodes")
+    first, last = "The Great Puddle Rescue (Part 1)", "Milo and the Very Tall Ladder"
+    for title in (first, last):
+        page.get_by_role("checkbox", name=f"Select {title}").check()
+    page.get_by_role("button", name="Exclude Selected").click()
+    expect(row(page, first)).to_have_count(0)
+
+    page.goto(f"{library.url}/system/tasks")
+    page.get_by_role("button", name="Run").last.click()
+    page.goto(f"{library.url}/system/events")
+    expect(page.get_by_text("Success", exact=True)).to_have_count(3)
+
+    page.goto(f"{library.url}/wanted/episodes")
+    expect(row(page, "The Great Puddle Rescue (Part 2)")).to_be_visible()
+    expect(row(page, first)).to_have_count(0)
+    choose_filter(page, "Excluded")
+    expect(row(page, last)).to_be_visible()
+    page.get_by_role("button", name=f"Restore {first}").click()
+    expect(row(page, first)).to_have_count(0)
+    choose_filter(page, "Wanted Now")
+    expect(row(page, first)).to_be_visible()
+
+
+def test_collections(page, library):
+    page.goto(f"{library.url}/wanted/collections")
+    expect(page.get_by_role("progressbar", name="2 of 3 movies in your library")).not_to_have_count(
+        0
+    )
+    heading = page.get_by_role("heading", name="The Cartographer Collection")
+    page.get_by_role("button", name="Exclude The Cartographer Collection").click()
+    expect(heading).to_have_count(0)
+    page.goto(f"{library.url}/wanted/movies")
+    expect(row(page, "Glass Harbor")).to_be_visible()
+    expect(row(page, "The Cartographer: Edge of the Map")).to_have_count(0)
+
+
+def test_an_outage_keeps_results_and_says_why(page, library):
+    library.radarr.state.mode = "empty"
+    page.goto(f"{library.url}/wanted/movies")
+    page.get_by_role("button", name="Scan Now").click()
+
+    status = page.get_by_role("navigation", name="Main").get_by_role("link", name="System")
+    expect(status).to_have_text("System1")
+    expect(row(page, "Glass Harbor")).to_be_visible()
+    status.click()
+    page.get_by_role("button", name="It really is empty").click()
+    expect(page.get_by_role("dialog")).to_contain_text("Harvestarr kept its last results")
+    page.get_by_role("button", name="Clear Results").click()
+    expect(page.get_by_text("No issues with your configuration")).to_be_visible()
+
+
+@pytest.mark.parametrize("path", ["wanted/movies", "wanted/episodes", "system/events"])
+def test_a_phone_never_scrolls_sideways(page, library, path):
+    page.set_viewport_size({"width": 375, "height": 812})
+    page.goto(f"{library.url}/{path}")
+    expect(page.get_by_role("table")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth") <= 375
+    page.get_by_role("button", name="Menu").click()
+    page.get_by_role("link", name="Settings").click()
+    expect(page.get_by_role("heading", name="Applications").first).to_be_attached()
