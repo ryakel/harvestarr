@@ -13,10 +13,12 @@ from .core.time import utcnow
 from .database.models import Action, Application, Finding
 from .integrations.arr import ACQUISITION_TEXT
 from .integrations.client import UpstreamError
+from .integrations.releases import Release, identify
 from .integrations.search import (
     SearchClient,
     UnknownOutcomeError,
     open_for_search,
+    search_running,
     still_missing,
 )
 
@@ -88,11 +90,45 @@ class Searcher:
                 for action in self._search_in(application, findings)
             ]
 
+    def grab(self, finding_id: int, release: Release) -> Action | None:
+        """Hand a release the user picked to the application that wants it."""
+        with self._lock:
+            with self._sessions() as session:
+                row = session.execute(
+                    select(Finding, Application).join(Application).where(Finding.id == finding_id)
+                ).first()
+            if row is None:
+                return None
+            finding, application = row
+            if reason := self._refusal(application, finding, "grab"):
+                return self._record(application, finding, "refused", reason, release)
+            with self._client_factory(application) as client:
+                try:
+                    queue = open_for_search(client, application.kind)
+                    reason = self._live_refusal(client, application, finding, queue)
+                    if reason is None and search_running(
+                        client, application.kind, finding.upstream_id
+                    ):
+                        reason = f"{application.name} is still searching for it. Try again shortly"
+                    if reason is None:
+                        match, _ = identify(
+                            client, application.kind, release.title, finding.upstream_id
+                        )
+                        if match != "exact":
+                            reason = f"{application.name} would take this for something else"
+                except UpstreamError as error:
+                    return self._record(application, finding, "failed", redact(error), release)
+                if reason:
+                    return self._record(application, finding, "refused", reason, release)
+                return self._send(
+                    application, finding, lambda: client.push_release(release), release
+                )
+
     def _search_in(self, application: Application, findings: list[Finding]) -> list[Action]:
         actions = []
         ready = []
         for finding in findings:
-            if reason := self._refusal(application, finding):
+            if reason := self._refusal(application, finding, "search"):
                 actions.append(self._record(application, finding, "refused", reason))
             else:
                 ready.append(finding)
@@ -109,65 +145,91 @@ class Searcher:
                 actions.append(self._search_one(client, application, finding, queue))
         return actions
 
-    def _refusal(self, application: Application, finding: Finding) -> str | None:
+    def _refusal(self, application: Application, finding: Finding, kind: str) -> str | None:
         if not application.enabled or not application.allow_search:
             return f"Searches are turned off for {application.name}"
         if reason := blocked(finding):
             return reason
+        # The application itself guards against a grab right after a search: it is asked whether
+        # the search is still running, and it knows what that search grabbed.
+        kinds = ("search", "grab") if kind == "search" else ("grab",)
         with self._sessions() as session:
             recent = session.scalar(
                 select(Action.id).where(
                     Action.application_id == application.id,
                     Action.finding_key == finding.key,
+                    Action.kind.in_(kinds),
                     Action.status.in_(("sending", "sent", "unknown")),
                     Action.requested_at > utcnow() - COOLDOWN,
                 )
             )
-        return "It was searched for in the last 10 minutes" if recent else None
+        return "This was already done in the last 10 minutes" if recent else None
 
-    def _search_one(self, client, application, finding, queue) -> Action:
+    @staticmethod
+    def _live_refusal(client, application: Application, finding: Finding, queue) -> str | None:
+        """What the application says right now, against what the last scan said."""
+        acquisition, evidence = queue.lookup(finding.upstream_id)
+        if acquisition != "none":
+            return evidence.value
         expected = {
             "title": finding.title,
             "tmdb": finding.external_ids.get("tmdb"),
             "tvdb": finding.external_ids.get("tvdbEpisode"),
             "number": (finding.season, finding.episode),
         }
+        return still_missing(client, application.kind, finding.upstream_id, expected)
+
+    def _search_one(self, client, application, finding, queue) -> Action:
         try:
-            acquisition, evidence = queue.lookup(finding.upstream_id)
-            reason = (
-                evidence.value
-                if acquisition != "none"
-                else still_missing(client, application.kind, finding.upstream_id, expected)
-            )
+            reason = self._live_refusal(client, application, finding, queue)
         except UpstreamError as error:
             return self._record(application, finding, "failed", redact(error))
         if reason:
             return self._record(application, finding, "refused", reason)
 
-        # Written down before sending, so not even a crash can leave it unrecorded.
-        action = self._record(application, finding, "sending", None)
-        try:
+        def start() -> tuple[bool, str]:
             client.start_search(application.kind, finding.upstream_id)
-            status, message = "sent", f"{application.name} is searching its indexers"
+            return True, f"{application.name} is searching its indexers"
+
+        return self._send(application, finding, start)
+
+    def _send(
+        self,
+        application: Application,
+        finding: Finding,
+        send: Callable[[], tuple[bool, str]],
+        release: Release | None = None,
+    ) -> Action:
+        # Written down before sending, so not even a crash can leave it unrecorded.
+        action = self._record(application, finding, "sending", None, release)
+        try:
+            taken, message = send()
+            status = "sent" if taken else "refused"
         except UnknownOutcomeError as error:
-            status, message = "unknown", redact(error)
+            status, message = "unknown", str(error)
         except UpstreamError as error:
-            status, message = "failed", redact(error)
+            status, message = "failed", str(error)
         with self._sessions.begin() as session:
             action = session.get(Action, action.id)
-            action.status, action.message = status, message
-        logger.info("Search for %s: %s", action.title, status)
+            action.status, action.message = status, redact(message)
+        logger.info("%s for %s: %s", action.kind.capitalize(), action.title, status)
         return action
 
     def _record(
-        self, application: Application, finding: Finding, status: str, message: str | None
+        self,
+        application: Application,
+        finding: Finding,
+        status: str,
+        message: str | None,
+        release: Release | None = None,
     ) -> Action:
         action = Action(
             application_id=application.id,
             application_name=application.name,
             finding_key=finding.key,
             title=_name(finding),
-            kind="search",
+            kind="grab" if release else "search",
+            release_title=release.title if release else None,
             status=status,
             message=message,
             requested_at=utcnow(),

@@ -1,16 +1,37 @@
-"""The only code that can ask an application to do something: search for one item."""
+"""The only code that can ask an application to do something.
+
+It can start a search for one item, or hand over one release the user picked.
+"""
 
 import json
 
 import httpx
 
 from ..core.redaction import redact
-from .arr import QueueView, check_identity, parse_list, read_queue
+from .arr import ArrModel, QueueView, check_identity, parse_list, read_queue
 from .client import ArrClient, ReadOnlyTransport, UpstreamError
 from .radarr import Movie
+from .releases import Release
 from .sonarr import Episode
 
 COMMANDS = {"radarr": ("MoviesSearch", "movieIds"), "sonarr": ("EpisodeSearch", "episodeIds")}
+
+
+class Decision(ArrModel):
+    approved: bool
+    temporarily_rejected: bool = False
+    rejections: list[str] = []
+
+
+class CommandBody(ArrModel):
+    movie_ids: list[int] = []
+    episode_ids: list[int] = []
+
+
+class RunningCommand(ArrModel):
+    name: str
+    status: str
+    body: CommandBody = CommandBody()
 
 
 class UnknownOutcomeError(UpstreamError):
@@ -31,42 +52,99 @@ def _is_search(request: httpx.Request) -> bool:
     return False
 
 
-class SearchOnlyTransport(ReadOnlyTransport):
+PUSH_FIELDS = {"title", "protocol", "publishDate", "size", "indexer"}
+
+
+def _is_push(request: httpx.Request) -> bool:
+    if request.method != "POST" or not request.url.path.endswith("/api/v3/release/push"):
+        return False
+    try:
+        body = json.loads(request.content)
+    except ValueError:
+        return False
+    return isinstance(body, dict) and set(body) in (
+        PUSH_FIELDS | {"downloadUrl"},
+        PUSH_FIELDS | {"magnetUrl"},
+    )
+
+
+class ActionTransport(ReadOnlyTransport):
     def handle_request(self, request: httpx.Request) -> httpx.Response:
-        if _is_search(request):
+        if _is_search(request) or _is_push(request):
             return self._inner.handle_request(request)
         return super().handle_request(request)
 
 
 class SearchClient(ArrClient):
-    """Reads like any other client, and can start a search for one item."""
+    """Reads like any other client, and can perform the two permitted actions."""
 
-    guard = SearchOnlyTransport
+    guard = ActionTransport
 
     def start_search(self, kind: str, upstream_id: int) -> None:
-        """Send the command once. Never retried, because a lost reply may hide a success."""
         name, field = COMMANDS[kind]
+        self._send_once("api/v3/command", {"name": name, field: [upstream_id]})
+
+    def push_release(self, release: Release) -> tuple[bool, str]:
+        """Hand over a release. Return whether it was taken, and what was said about it."""
+        response = self._send_once(
+            "api/v3/release/push",
+            {
+                "title": release.title,
+                "protocol": release.protocol,
+                "publishDate": release.published_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "size": release.size,
+                "indexer": release.indexer,
+                **release.link,
+            },
+        )
         try:
-            response = self._http.post("api/v3/command", json={"name": name, field: [upstream_id]})
+            [decision] = parse_list(Decision, response.json(), "decision")
+        except (ValueError, UpstreamError) as error:
+            raise UnknownOutcomeError(
+                "The reply made no sense, so it may be downloading"
+            ) from error
+        reasons = "; ".join(decision.rejections)
+        if decision.approved:
+            return True, "Accepted for download"
+        if decision.temporarily_rejected:
+            return True, f"Accepted, but waiting: {reasons}"
+        return False, f"Declined: {reasons or 'no reason given'}"
+
+    def _send_once(self, path: str, body: dict) -> httpx.Response:
+        """Never retried, because a lost reply may hide a success."""
+        try:
+            response = self._http.post(path, json=body)
         except (httpx.ConnectError, httpx.ConnectTimeout) as error:
             raise UpstreamError(f"Could not connect: {redact(error)}") from error
         except httpx.HTTPError as error:
             raise UnknownOutcomeError(
-                f"No reply, so the search may or may not have started: "
+                f"No reply, so it may or may not have started: "
                 f"{redact(error) or type(error).__name__}"
             ) from error
         if response.status_code >= 500:
             raise UnknownOutcomeError(
-                f"HTTP {response.status_code}, so the search may or may not have started"
+                f"HTTP {response.status_code}, so it may or may not have started"
             )
         if not response.is_success:
-            raise UpstreamError(f"The search was rejected with HTTP {response.status_code}")
+            raise UpstreamError(f"The request was rejected with HTTP {response.status_code}")
+        return response
 
 
 def open_for_search(client: SearchClient, kind: str) -> QueueView:
     """Confirm the application is the expected one, and read its queue as it is now."""
     check_identity(client, kind)
     return read_queue(client, "movie_id" if kind == "radarr" else "episode_id")
+
+
+def search_running(client: SearchClient, kind: str, upstream_id: int) -> bool:
+    """Whether the application is itself still searching for this item."""
+    name = COMMANDS[kind][0]
+    return any(
+        command.name == name
+        and command.status in ("queued", "started")
+        and upstream_id in command.body.movie_ids + command.body.episode_ids
+        for command in parse_list(RunningCommand, client.get_list("api/v3/command"), "command")
+    )
 
 
 def still_missing(client: SearchClient, kind: str, upstream_id: int, expected: dict) -> str | None:

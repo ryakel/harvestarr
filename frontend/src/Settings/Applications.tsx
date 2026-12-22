@@ -204,7 +204,8 @@ function Editor({ application, onClose }: { application: Application | null; onC
         </label>
         <small className="muted">
           Adds a search button to missing items. {form.kind === 'sonarr' ? 'Sonarr' : 'Radarr'} then
-          downloads what it finds by its own rules. Harvestarr never searches by itself.
+          downloads what it finds, or a release you pick, by its own rules. Harvestarr never
+          does this by itself.
         </small>
       </form>
       {test.data && <Alert tone="success">Connected to version {test.data.version}</Alert>}

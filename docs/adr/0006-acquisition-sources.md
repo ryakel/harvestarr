@@ -1,31 +1,46 @@
 # 6. Getting media from indexers and streaming services
 
-**Status: proposed.** Requested by the owner: look in both places for a missing item. Facts are
-from Sonarr and Radarr source and a running Prowlarr 3.2.1. Nothing here is built.
+**Status: accepted for Prowlarr, which is built. Direct indexers and streaming are proposed.**
 
-**What already works.** Prowlarr can sync its indexers into Sonarr and Radarr. For those, the
+**What already worked.** Prowlarr can sync its indexers into Sonarr and Radarr. For those, the
 Search button (ADR 5) already covers every Prowlarr indexer.
 
-**Proposal.** One interactive search on a missing item, listing candidates from all sources:
+**Decision.** One interactive search on a missing item lists candidates from all sources. The user
+picks one; nothing is grabbed automatically.
 
-| Source | Search | Obtain |
-|---|---|---|
-| Prowlarr | `GET /api/v1/search` | Hand to Sonarr or Radarr |
-| Newznab or Torznab, directly | `t=tvsearch`, `t=movie` | Hand to Sonarr or Radarr |
-| YouTube and other streaming | yt-dlp, with the Stream Harvestarr matching rules | Harvestarr downloads, stages, validates, imports |
+| Source | Search | Obtain | |
+|---|---|---|---|
+| Prowlarr | `GET /api/v1/search` | Hand to Sonarr or Radarr | Built |
+| Newznab or Torznab, directly | `t=tvsearch`, `t=movie` | Hand to Sonarr or Radarr | Next |
+| YouTube and other streaming | yt-dlp, with the Stream Harvestarr matching rules | Harvestarr downloads, stages, validates, imports | Phase 3 |
 
-**Handing over** uses `POST /api/v3/release/push`. Sonarr or Radarr then checks the release against
-its own quality rules, sends it to its own download client and imports it. Harvestarr needs no
-Usenet or torrent client. The alternative, grabbing through Prowlarr, would leave Sonarr and Radarr
-not knowing what the download was for.
+**Handing over** uses `POST /api/v3/release/push`, the second permitted write. Sonarr or Radarr
+checks the release against its own rules, sends it to its own download client and imports it.
+Harvestarr needs no Usenet or torrent client. Grabbing through Prowlarr instead would leave Sonarr
+and Radarr not knowing what the download was for.
 
-**To settle with real containers before building:**
+The rules of ADR 5 apply: Allow Searches must be on, the item and queue are rechecked, it is
+sent once, and it is recorded. In addition:
 
-- A push is judged like an RSS release, so it is probably rejected for an unmonitored item. Say
-  so instead of turning monitoring on.
-- Download links from Prowlarr and indexers can contain an API key, and Sonarr and Radarr log pushed
-  links. Never log, store or show one in Harvestarr.
-- A movie that Radarr doesn't track can't be pushed. Adding it is a separate, approved action.
+- **The application says what a release is.** Its `parse` endpoint is asked when listing results
+  and again before sending. Only a release for exactly the chosen item can be grabbed. Season packs
+  are shown but can't be, because they would touch other episodes. Anything else is counted, not shown.
+- **Links stay on the server.** They can contain Prowlarr's API key. The browser gets a random id
+  that lasts 30 minutes, so it can't supply a link of its own either.
+- **Links must point at Prowlarr itself**, or be a magnet. Otherwise an indexer could have Sonarr or
+  Radarr fetch any address on the network.
+- **Not during a search.** A grab is refused while the application is still searching for the item.
+- **Missing answers are shown.** Prowlarr silently leaves out indexers it has paused, so those
+  are named beside the results.
 
-**Order.** Prowlarr first, then direct indexers, which share its parsing and the handover.
-Streaming follows with Phase 3. Each needs a user's choice; nothing is grabbed automatically.
+**Found with real containers** (`tests/contract/test_prowlarr.py`):
+
+- An unmonitored item is declined with "not monitored". Harvestarr shows that and does not turn
+  monitoring on.
+- A release with an unparseable title gets a 400 from Radarr and "Unknown Series" from Sonarr.
+- Prowlarr builds download links from the address it was asked on. Sonarr and Radarr must
+  therefore be able to reach it at the URL entered in Harvestarr.
+
+**Limits.** The link, with Prowlarr's key in it, does go to Sonarr or Radarr, which may log it.
+A movie that Radarr doesn't track can't be grabbed; adding it would be a separate action.
+Torrent releases have only been tested with synthetic servers.

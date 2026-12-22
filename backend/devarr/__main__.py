@@ -1,12 +1,13 @@
-"""Serve synthetic Sonarr and Radarr v3 APIs for development and tests.
+"""Serve synthetic Sonarr, Radarr and Prowlarr APIs for development and tests.
 
-    python -m devarr            Radarr on 17878, Sonarr on 18989
+    python -m devarr            Radarr on 17878, Sonarr on 18989, Prowlarr on 19696
 
 Break one on purpose to see how Harvestarr copes:
 
     curl -X POST 'http://127.0.0.1:17878/_fault?mode=offline'
 
-Modes: none, offline, unauthorized, empty, truncated-queue, client-lost, client-down.
+Modes: none, offline, unauthorized, empty, truncated-queue, client-lost, client-down,
+indexer-paused.
 
 When a download client dies the queue empties at once (client-lost), but health only says so
 minutes later (client-down).
@@ -21,6 +22,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from .data import radarr_library, sonarr_library
+from .releases import add_prowlarr, add_release_routes
 
 MODES = (
     "none",
@@ -30,14 +32,17 @@ MODES = (
     "truncated-queue",
     "client-lost",
     "client-down",
+    "indexer-paused",
 )
 
 
 def create(kind: str, api_key: str = "demo") -> FastAPI:
-    library = radarr_library() if kind == "radarr" else sonarr_library()
+    library = {"radarr": radarr_library, "sonarr": sonarr_library}.get(kind, dict)()
     app = FastAPI(title=f"devarr {kind}")
     app.state.library = library
     app.state.mode = "none"
+    app.state.pushed = []  # releases handed over
+    app.state.commands = []
     app.state.requests = []  # (method, path), so tests can prove nothing was written
 
     @app.middleware("http")
@@ -64,6 +69,11 @@ def create(kind: str, api_key: str = "demo") -> FastAPI:
     @app.get("/ping")
     def ping() -> dict:
         return {"status": "OK"}
+
+    if kind == "prowlarr":
+        add_prowlarr(app)
+        return app
+    add_release_routes(app, kind, library)
 
     @app.get("/api/v3/system/status")
     def status() -> dict:
@@ -160,11 +170,11 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--radarr-port", type=int, default=17878)
     parser.add_argument("--sonarr-port", type=int, default=18989)
+    parser.add_argument("--prowlarr-port", type=int, default=19696)
     args = parser.parse_args()
-    sonarr = uvicorn.Config(
-        create("sonarr"), host=args.host, port=args.sonarr_port, log_level="warning"
-    )
-    threading.Thread(target=uvicorn.Server(sonarr).run, daemon=True).start()
+    for kind, port in (("sonarr", args.sonarr_port), ("prowlarr", args.prowlarr_port)):
+        config = uvicorn.Config(create(kind), host=args.host, port=port, log_level="warning")
+        threading.Thread(target=uvicorn.Server(config).run, daemon=True).start()
     uvicorn.run(create("radarr"), host=args.host, port=args.radarr_port, log_level="warning")
 
 

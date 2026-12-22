@@ -12,14 +12,15 @@ from sqlalchemy import select
 
 from . import __version__
 from .actions import Searcher
-from .api import actions, applications, auth, system, wanted
+from .api import actions, applications, auth, releases, sources, system, wanted
 from .api.deps import require_auth
 from .core.auth import get_auth
 from .core.ratelimit import AttemptLimiter
 from .core.settings import Settings, get_settings
-from .database.models import Application
+from .database.models import Application, Source
 from .database.session import make_engine, make_sessions, migrate
 from .discovery.scan import Scanner
+from .releases import Offers
 from .scheduler import Scheduler
 
 logger = logging.getLogger(__name__)
@@ -40,6 +41,11 @@ def _seed_demo(sessions, settings: Settings) -> None:
                 session.add(row)
             row.base_url = url
             row.allow_search = True
+        source = session.scalar(select(Source))
+        if source is None:
+            source = Source(kind="prowlarr", name="Prowlarr (demo)", api_key="demo", base_url="")
+            session.add(source)
+        source.base_url = settings.demo_prowlarr_url
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -80,6 +86,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.login_limiter = AttemptLimiter()
+    app.state.offers = Offers()
 
     api = APIRouter(prefix="/api/v1")
     api.include_router(auth.router)
@@ -87,6 +94,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     protected.include_router(applications.router)
     protected.include_router(wanted.router)
     protected.include_router(actions.router)
+    protected.include_router(sources.router)
+    protected.include_router(releases.router)
     protected.include_router(system.router)
     api.include_router(protected)
 

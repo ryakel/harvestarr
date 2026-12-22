@@ -16,6 +16,7 @@ class ActionOut(ApiModel):
     application_name: str
     title: str
     kind: str
+    release_title: str | None
     status: str
     message: str | None
     requested_at: datetime

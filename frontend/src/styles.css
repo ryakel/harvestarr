@@ -127,7 +127,10 @@ td { padding: 8px; border-top: 1px solid var(--border); white-space: nowrap; }
 tbody tr:first-child td { border-top: 0; }
 tbody tr:hover, tr.selected { background: var(--row-hover); }
 .cell-check, .cell-icon { width: 30px; }
-.cell-actions { width: 110px; white-space: nowrap; text-align: right; }
+.modal.modal-wide { width: 1100px; }
+.release-title { overflow-wrap: anywhere; }
+td.release-title { min-width: 260px; }
+.cell-actions { width: 140px; white-space: nowrap; text-align: right; }
 .sort { display: inline-flex; gap: 8px; align-items: center; padding: 0; background: none; border: 0; font-weight: 500; }
 .link { padding: 0; background: none; border: 0; color: var(--link); text-align: left; }
 .link:hover { text-decoration: underline; }

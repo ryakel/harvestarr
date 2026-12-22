@@ -1,6 +1,6 @@
 name: Contract tests
 
-# Real Sonarr and Radarr containers. Kept apart from CI because they need Docker Hub and the
+# Real Sonarr, Radarr and Prowlarr containers. Kept apart from CI because they need Docker Hub and the
 # applications' own metadata services, whose outages should not block unrelated changes.
 
 on:
@@ -26,9 +26,11 @@ jobs:
           - name: oldest
             sonarr: 4.0.6
             radarr: 5.8.3
+            prowlarr: 2.0.5
           - name: latest
             sonarr: latest
             radarr: latest
+            prowlarr: latest
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v7
@@ -41,3 +43,4 @@ jobs:
         env:
           SONARR_IMAGE: linuxserver/sonarr:${{ matrix.sonarr }}
           RADARR_IMAGE: linuxserver/radarr:${{ matrix.radarr }}
+          PROWLARR_IMAGE: linuxserver/prowlarr:${{ matrix.prowlarr }}

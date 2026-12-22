@@ -30,13 +30,26 @@ export const episodeNumber = (finding: Finding) =>
 
 export type Tone = 'default' | 'info' | 'success' | 'warning' | 'danger' | 'queue';
 
-export const ACTION_STATUS: Record<Action['status'], { text: string; tone: Tone }> = {
-  sending: { text: 'Sending', tone: 'info' },
-  sent: { text: 'Search Started', tone: 'success' },
-  refused: { text: 'Not Searched', tone: 'warning' },
-  failed: { text: 'Failed', tone: 'danger' },
-  unknown: { text: 'Unknown', tone: 'warning' },
-};
+export function actionStatus({ kind, status }: Action): { text: string; tone: Tone } {
+  switch (status) {
+    case 'sending':
+      return { text: 'Sending', tone: 'info' };
+    case 'sent':
+      return { text: kind === 'grab' ? 'Accepted' : 'Search Started', tone: 'success' };
+    case 'refused':
+      return { text: kind === 'grab' ? 'Not Grabbed' : 'Not Searched', tone: 'warning' };
+    case 'failed':
+      return { text: 'Failed', tone: 'danger' };
+    case 'unknown':
+      return { text: 'Unknown', tone: 'warning' };
+  }
+}
+
+export function formatSize(bytes: number) {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const power = bytes > 0 ? Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), 4) : 0;
+  return `${(bytes / 1024 ** power).toFixed(power > 2 ? 1 : 0)} ${units[power]}`;
+}
 
 /** The one thing most worth knowing about an item right now. */
 export function statusOf(finding: Finding): { text: string; tone: Tone } {

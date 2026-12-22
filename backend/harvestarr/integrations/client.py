@@ -65,13 +65,15 @@ class ArrClient:
         transport: httpx.BaseTransport | None = None,
         attempts: int = 3,
         backoff: float = 0.5,
+        timeout: float = 60,
     ):
+        self.base_url = validate_base_url(base_url)
         self._attempts = attempts
         self._backoff = backoff
         self._http = httpx.Client(
-            base_url=validate_base_url(base_url) + "/",
+            base_url=self.base_url + "/",
             headers={"X-Api-Key": api_key, "Accept": "application/json"},
-            timeout=httpx.Timeout(60, connect=10),
+            timeout=httpx.Timeout(timeout, connect=10),
             # A redirect here means a wrong URL base or a login page.
             follow_redirects=False,
             transport=self.guard(transport or httpx.HTTPTransport()),

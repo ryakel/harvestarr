@@ -4,12 +4,14 @@ Report vulnerabilities privately through GitHub's "Report a vulnerability" butto
 
 What to know when running Harvestarr:
 
-- Sonarr and Radarr API keys are stored unencrypted in `/config/harvestarr.db`, which is
+- Sonarr, Radarr and Prowlarr API keys are stored unencrypted in `/config/harvestarr.db`, which is
   created readable only by its owner. Protect that directory and its backups.
 - The API never returns stored application keys, and won't reuse one for a different URL.
 - Create the login right after the first start. Until then, anyone who can reach it can.
 - With Allow Searches on, anyone signed in or holding the API key can start searches in that
-  application, which may download files. It is off by default.
+  application and hand it releases, which may download files. It is off by default.
+- Grabbing a release gives Sonarr or Radarr a Prowlarr link containing Prowlarr's API key, and they
+  may log it. Harvestarr itself never logs, stores or shows these links.
 - After 10 failed logins, an address must wait up to 15 minutes. Restarting clears this. Behind
   a proxy that isn't in `HARVESTARR_TRUSTED_PROXIES`, all users share one address. It slows
   guessing from one place, not from many, so don't expose Harvestarr directly to the internet.

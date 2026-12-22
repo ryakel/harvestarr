@@ -74,6 +74,8 @@ def test_everything_needs_a_login(tmp_path):
             "system/task",
             "health/discovery",
             "history",
+            "source",
+            "release?findingId=1",
         ):
             assert client.get(f"/api/v1/{path}").status_code == 401, path
         assert client.post("/api/v1/command", json={"name": "DiscoveryScan"}).status_code == 401

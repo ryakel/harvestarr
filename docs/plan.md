@@ -23,13 +23,12 @@ large libraries, anime and daily series, and items without TVDB or TMDB IDs.
 
 ## Phase 2: review and native actions
 
-Done: searches in Sonarr and Radarr, with a history (`docs/adr/0005`). Left:
+Done: searches in Sonarr and Radarr, with a history (`docs/adr/0005`), and interactive search
+through Prowlarr, handing the chosen release to Sonarr or Radarr (`docs/adr/0006`). Left:
 
-1. Interactive search through Prowlarr, handing the chosen release to Sonarr or Radarr
-   (`docs/adr/0006`)
-2. The same for Newznab and Torznab indexers directly
-3. Say whether a search found anything
-4. Adding an untracked movie to Radarr, snoozing, notifications
+1. The same for Newznab and Torznab indexers directly
+2. Say whether a search found anything
+3. Adding an untracked movie to Radarr, snoozing, notifications
 
 ## Phase 3: streaming acquisition
 

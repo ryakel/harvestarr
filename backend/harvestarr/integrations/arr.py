@@ -119,11 +119,11 @@ class QueueView:
         return acquisition, Evidence("Queue", text, verdict)
 
 
-def check_identity(client: ArrClient, expected: str) -> str:
+def check_identity(client: ArrClient, expected: str, api: str = "v3") -> str:
     """Confirm we are talking to the right kind of application; return its version."""
-    status = client.get("api/v3/system/status")
+    status = client.get(f"api/{api}/system/status")
     if not isinstance(status, dict) or "appName" not in status:
-        raise UpstreamError("This does not look like a Sonarr or Radarr API")
+        raise UpstreamError("This does not look like a Sonarr, Radarr or Prowlarr API")
     if str(status["appName"]).lower() != expected:
         raise UpstreamError(f"Expected {expected.capitalize()} but found {status['appName']}")
     return str(status.get("version", "unknown"))
