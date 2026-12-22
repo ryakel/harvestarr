@@ -1,0 +1,40 @@
+# Releasing
+
+**There is no release yet.** The first one is v0.1.0, and only the owner decides when.
+
+## Commit messages
+
+They follow [Angular's format](https://github.com/angular/angular/blob/main/contributing-docs/commit-message-guidelines.md),
+and so do pull request titles. A check refuses anything else.
+
+    type(scope): what it does now
+
+| Type | For | Next version |
+|---|---|---|
+| `feat` | Something new for users | 0.**x**.0 |
+| `fix`, `perf`, `revert` | Something better for users | 0.0.**x** |
+| `build`, `ci`, `docs`, `refactor`, `test` | Nothing users notice | None |
+
+The scope is optional. If something stops working as it did, add `!` before the colon, or a
+paragraph starting with `BREAKING CHANGE: ` that says what to do. That raises the first number, or the
+second one while it is still 0.
+
+Commits from before this was introduced don't follow it. They are all part of v0.1.0.
+
+## Making a release
+
+1. On GitHub: Actions > Release > Run workflow, on `main`. This is a preview: it shows the version and its
+   notes, and runs every test, including those with real Sonarr, Radarr and Prowlarr.
+2. Run it again with Publish ticked. It repeats the tests, pushes the image to
+   `ghcr.io/ryakel/harvestarr` for amd64 and arm64, and only then adds the tag and the release.
+
+The image gets three tags: `0.1.0`, `0.1` and `latest`. Leave Version empty unless you want to choose it,
+which is how 1.0.0 will come about. If publishing fails halfway, run it again.
+
+The version is not written in the source. A build that isn't a release calls itself `0.0.0-dev`.
+
+## Dependencies
+
+Dependabot opens pull requests: every day for Python packages, every week for the interface, base images
+and GitHub Actions. Versions less than five days old wait, except yt-dlp and security fixes. Updates to
+what is shipped are `fix(deps)`, so they lead to a new version. Nothing is merged or released by itself.

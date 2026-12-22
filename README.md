@@ -101,6 +101,8 @@ Send the API key from Settings > General as an `X-Api-Key` header.
 
 ## Development
 
+Commit messages follow a format that sets the next version: see [docs/releasing.md](docs/releasing.md).
+
 See [CLAUDE.md](CLAUDE.md) for how the code is organised, [docs/plan.md](docs/plan.md) for
 the roadmap and [docs/adr](docs/adr) for why things are the way they are.
 
