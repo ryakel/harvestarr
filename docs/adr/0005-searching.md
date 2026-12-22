@@ -4,7 +4,7 @@
 
 **Decision.** A user can ask Sonarr or Radarr to search for one missing item, using their own
 `EpisodeSearch` and `MoviesSearch` commands. They then choose, download and import by their own
-rules. Harvestarr never searches by itself.
+rules. Harvestarr never searches by itself, except where ADR 8 allows it.
 
 - **Off by default**, and turned on per application with Allow Searches.
 - **One permitted write.** `ActionTransport` checks the request itself, and lets out only a

@@ -126,6 +126,10 @@ class Downloader:
         self._cancelled: set[int] = set()
         self._thread = threading.Thread(target=self._run, name="downloads", daemon=True)
 
+    @property
+    def searcher(self) -> Searcher:
+        return self._searcher
+
     # For the API
 
     def start(

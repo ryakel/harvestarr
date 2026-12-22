@@ -7,13 +7,15 @@ Harvestarr reads Sonarr and Radarr, works out what is missing, and explains it.
 
 - **Three permitted upstream writes,** through `SearchClient` in
   `integrations/search.py`: search for one item, hand over one release the user picked, and have
-  Sonarr import one video. A user starts each one, except imports from a stream that they set to
-  automatic. Scans use `ArrClient`, which can only GET. Adding any
-  other write needs the owner's explicit go-ahead. See ADRs 5 to 7 in `docs/adr`.
+  Sonarr import one video. A user starts each one, except for series with a stream that they set to
+  automatic: imports, and searches if they turned those on too. Scans use `ArrClient`, which can only GET. Adding any
+  other write needs the owner's explicit go-ahead. See ADRs 5 to 8 in `docs/adr`.
 - **A failed read is never an empty library.** Read everything first; only then call
   `reconcile()`. Anything incomplete raises `UpstreamError` and leaves the findings alone.
 - **Don't default load-bearing fields.** If `hasFile` or `monitored` is absent, the scan must fail.
 - **Release links can contain API keys.** Never log, store or return one. Use the offer id.
+- **Harvestarr chooses the source, not the release.** Ranking, download clients, upgrades and naming
+  belong to Sonarr and Radarr. See ADR 8 before adding anything they already do.
 - **Streaming rules are a port.** `streaming/matching.py` must agree with the recorded decisions in
   `tests/fixtures`. Don't improve it by accident.
 - **Only allowed sites.** Every address goes through `check_url`, and yt-dlp's generic extractor

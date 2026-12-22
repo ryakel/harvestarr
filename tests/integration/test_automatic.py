@@ -12,6 +12,7 @@ from harvestarr.actions import Searcher
 from harvestarr.core.time import utcnow
 from harvestarr.database.models import (
     Action,
+    Application,
     Download,
     Exclusion,
     Finding,
@@ -353,3 +354,173 @@ def test_options(app):  # noqa: F811
     assert app.get("/api/v1/stream/options").json() == changed
     for bad in ({"container": "exe"}, {"sleepRequests": -1}, {"defaultFormat": "best["}):
         assert app.put("/api/v1/stream/options", json=changed | bad).status_code == 422
+
+
+# Precedence between indexers, which are Sonarr's, and streams
+
+
+def prefer(auto, value, hours=24, search=False):
+    with auto.sessions.begin() as session:
+        session.merge(StreamOptions(id=1, prefer=value, head_start_hours=hours, auto_search=search))
+        session.get(Application, auto.setup.server.id).allow_search = search
+
+
+def test_streams_go_first_unless_told_otherwise(auto):
+    auto.finding(first_seen_at=utcnow())
+    assert auto.check() == 1
+
+
+def test_with_indexers_first_sonarr_gets_a_head_start(auto):
+    prefer(auto, "indexers")
+    # Out for ages, but only just found missing.
+    auto.finding(first_seen_at=utcnow() - timedelta(hours=23))
+    assert auto.check() == 0
+    assert auto.asked == []
+    # Known for ages, but only just out.
+    auto.finding(
+        first_seen_at=utcnow() - timedelta(days=99), release_date=utcnow() - timedelta(hours=23)
+    )
+    assert auto.check() == 0
+    auto.finding(release_date=utcnow() - timedelta(hours=25))
+    assert auto.check() == 1
+
+
+@pytest.mark.parametrize(
+    ("everywhere", "here", "queued"), [("indexers", "streams", 1), ("streams", "indexers", 0)]
+)
+def test_a_stream_can_differ(auto, everywhere, here, queued):
+    prefer(auto, everywhere)
+    auto.stream(prefer=here)
+    auto.finding(first_seen_at=utcnow())
+    assert auto.check() == queued
+
+
+def test_a_click_does_not_wait(auto):
+    prefer(auto, "indexers")
+    auto.finding(first_seen_at=utcnow())
+    auto.setup.start()
+    assert auto.rows()[0].status == "queued"
+
+
+def test_nothing_is_downloaded_once_sonarr_has_it_coming(auto):
+    prefer(auto, "indexers", hours=1)
+    auto.finding(first_seen_at=utcnow() - timedelta(hours=2), acquisition="queued")
+    assert auto.check() == 0
+
+
+def searches(auto):
+    with auto.sessions() as session:
+        return session.scalars(select(Action).where(Action.kind == "search")).all()
+
+
+def test_with_indexers_first_sonarr_is_asked_before_the_stream(auto):
+    prefer(auto, "indexers", search=True)
+    assert auto.check() == 0
+    found = searches(auto)
+    [asked] = [row for row in found if "Low Tide" in row.title]
+    assert (asked.status, asked.automatic) == ("sent", True)
+    assert {request[0] for request in auto.setup.writes} == {"POST"}
+    assert auto.check() == 0  # give the search time
+    assert len(searches(auto)) == len(found)  # and don't repeat it
+    with auto.sessions.begin() as session:
+        session.execute(update(Action).values(requested_at=utcnow() - timedelta(hours=2)))
+    assert auto.check() == 1
+    assert len(searches(auto)) == len(found)
+
+
+def test_a_new_episode_is_left_to_sonarr_before_it_is_asked(auto):
+    prefer(auto, "indexers", search=True)
+    auto.finding(release_date=utcnow() - timedelta(hours=23))
+    auto.check()
+    assert not [row for row in searches(auto) if "Low Tide" in row.title]
+
+
+def test_with_streams_first_sonarr_is_asked_if_no_video_matches(auto):
+    prefer(auto, "streams", search=True)
+    assert auto.check() == 1
+    titles = [row.title for row in searches(auto)]
+    assert titles  # Harbor Lights has another missing episode, without a video
+    assert not [title for title in titles if "Low Tide" in title]
+
+
+def test_a_stream_that_cannot_be_read_is_not_an_answer(auto):
+    prefer(auto, "streams", search=True)
+    auto.lists["https://www.youtube.com/@demo"] = StreamError("offline")
+    auto.check()
+    assert searches(auto) == []
+
+
+def test_after_a_failed_download_sonarr_is_asked(auto, monkeypatch):
+    def fail(*_):
+        raise StreamError("Video unavailable")
+
+    prefer(auto, "streams", search=True)
+    monkeypatch.setattr(auto.setup.site, "download", fail)
+    auto.check()
+    auto.setup.downloader.work()
+    auto.check()
+    assert [row for row in searches(auto) if "Low Tide" in row.title]
+
+
+@pytest.mark.parametrize("off", ["option", "application"])
+def test_searching_by_itself_takes_both_switches(auto, off):
+    prefer(auto, "indexers", search=True)
+    with auto.sessions.begin() as session:
+        if off == "option":
+            session.get(StreamOptions, 1).auto_search = False
+        else:
+            session.get(Application, auto.setup.server.id).allow_search = False
+    auto.check()
+    assert searches(auto) == []
+    assert auto.setup.writes == []
+
+
+def test_only_a_few_searches_in_one_pass(auto):
+    prefer(auto, "indexers", search=True)
+    with auto.sessions.begin() as session:
+        for number in range(9):
+            row = {"application_id": auto.setup.server.id, "group_key": "tvdb-series:400001"}
+            session.add(
+                Finding(
+                    **row,
+                    key=f"extra-{number}",
+                    kind="episode",
+                    title=f"Extra {number}",
+                    sort_title="a",
+                    season=9,
+                    episode=number,
+                    reason="missingFile",
+                    explanation="",
+                    monitored=True,
+                    availability="available",
+                    acquisition="none",
+                    identity_confirmed=True,
+                    evidence=[],
+                    external_ids={},
+                    upstream_id=90_000 + number,
+                    first_seen_at=utcnow(),
+                    last_seen_at=utcnow(),
+                )
+            )
+    auto.check()
+    assert len(searches(auto)) == 5
+
+
+def test_no_automatic_search_outside_the_administrators_limit(auto):
+    prefer(auto, "indexers", search=True)
+    auto.setup.searcher._import_series = frozenset({"tvdb-series:1"})
+    auto.check()
+    assert searches(auto) == []
+
+
+def test_an_unreadable_stream_does_not_stop_the_others(auto):
+    """Also for the second episode of a pass, when the stream is already known to be down."""
+    prefer(auto, "streams", search=True)
+    auto.lists["https://www.youtube.com/@demo"] = StreamError("offline")
+    auto.add_stream("https://www.youtube.com/@second")
+    with auto.sessions.begin() as session:
+        # Make Low Tide the last one looked at.
+        for row in session.scalars(select(Finding)):
+            row.sort_title = "z" if row.title == "Low Tide" else "a"
+    assert auto.check() == 1
+    assert searches(auto) == []

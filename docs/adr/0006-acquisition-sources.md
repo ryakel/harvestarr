@@ -11,7 +11,7 @@ picks one; nothing is grabbed automatically.
 | Source | Search | Obtain | |
 |---|---|---|---|
 | Prowlarr | `GET /api/v1/search` | Hand to Sonarr or Radarr | Built |
-| Newznab or Torznab, directly | `t=tvsearch`, `t=movie` | Hand to Sonarr or Radarr | Next |
+| Newznab or Torznab, directly | `t=tvsearch`, `t=movie` | Hand to Sonarr or Radarr | On hold, see ADR 8 |
 | YouTube and other streaming | yt-dlp, with the Stream Harvestarr matching rules | Harvestarr downloads, stages, validates, imports | Built |
 
 **Handing over** uses `POST /api/v3/release/push`, the second permitted write. Sonarr or Radarr

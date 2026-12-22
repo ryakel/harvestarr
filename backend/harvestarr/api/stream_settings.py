@@ -161,6 +161,7 @@ def delete_service(service_id: int, db: Db) -> None:
     db.commit()
 
 
+Prefer = Literal["streams", "indexers"]
 Seconds = Annotated[int, Field(ge=0, le=86_400)]
 
 
@@ -173,6 +174,9 @@ class OptionsBody(ApiModel):
     exponential_backoff: bool = True
     backoff_multiplier: Annotated[float, Field(gt=0, le=100, allow_inf_nan=False)] = 2.0
     backoff_max: Seconds = 3600
+    prefer: Prefer = "streams"
+    head_start_hours: Annotated[int, Field(ge=1, le=8760)] = 24
+    auto_search: bool = False
 
 
 def site_options(sessions: sessionmaker[Session]) -> SiteOptions:

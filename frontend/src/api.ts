@@ -365,6 +365,8 @@ export type SettingsGroup =
   | 'parts'
   | 'search';
 
+export type Preference = 'streams' | 'indexers';
+
 export interface StreamInput extends StreamSettings {
   applicationId: number;
   seriesKey: string;
@@ -373,6 +375,7 @@ export interface StreamInput extends StreamSettings {
   url: string;
   enabled: boolean;
   automatic: boolean;
+  prefer: Preference | null;
 }
 
 export interface Stream extends StreamInput {
@@ -404,6 +407,9 @@ export interface StreamOptions {
   exponentialBackoff: boolean;
   backoffMultiplier: number;
   backoffMax: number;
+  prefer: Preference;
+  headStartHours: number;
+  autoSearch: boolean;
 }
 
 export interface GeneralSettings {

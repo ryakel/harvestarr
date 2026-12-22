@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import {
   type Service,
+  type Preference,
   type ServiceInput,
   type SettingsGroup,
   type Stream,
@@ -147,6 +148,7 @@ const NEW_STREAM: StreamInput = {
   url: '',
   enabled: true,
   automatic: false,
+  prefer: null,
 };
 const ALL_GROUPS = Object.keys(GROUPS) as SettingsGroup[];
 
@@ -277,6 +279,17 @@ export function StreamEditor({ stream, onClose }: { stream: Stream | null; onClo
         Downloads the first match for every monitored episode that is missing, after each scan and
         without asking. Test the rules first. A file you already have is never replaced.
       </small>
+      <label className="field">
+        <span>Goes First</span>
+        <select
+          value={form.prefer ?? ''}
+          onChange={(event) => set({ prefer: (event.target.value || null) as Preference | null })}
+        >
+          <option value="">As set under Settings &gt; Sources</option>
+          <option value="streams">This stream</option>
+          <option value="indexers">Indexers, through Sonarr</option>
+        </select>
+      </label>
       <StreamFields
         form={form}
         set={set}

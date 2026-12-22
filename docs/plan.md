@@ -26,7 +26,7 @@ large libraries, anime and daily series, and items without TVDB or TMDB IDs.
 Done: searches in Sonarr and Radarr, with a history (`docs/adr/0005`), and interactive search
 through Prowlarr, handing the chosen release to Sonarr or Radarr (`docs/adr/0006`). Left:
 
-1. The same for Newznab and Torznab indexers directly
+1. The same for Newznab and Torznab indexers directly. On hold, see `docs/adr/0008`
 2. Say whether a search found anything
 3. Adding an untracked movie to Radarr, snoozing, notifications
 

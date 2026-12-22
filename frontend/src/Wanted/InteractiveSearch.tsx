@@ -8,6 +8,8 @@ import {
   useGrab,
   useReleases,
   useSources,
+  useStreamOptions,
+  useStreams,
   useVideos,
 } from '../api';
 import { type Column, Table } from '../Components/Table';
@@ -24,25 +26,41 @@ type Row = Omit<Release, 'id'> & { id: number; offer: string | null };
 
 export function InteractiveSearch({ finding, onClose }: { finding: Finding; onClose: () => void }) {
   const { data: sources } = useSources();
+  const { data: streams, isPending: readingStreams } = useStreams();
+  const { data: options, isPending: readingOptions } = useStreamOptions();
+  const stream = streams?.find(
+    (row) =>
+      row.enabled &&
+      row.applicationId === finding.applicationId &&
+      row.seriesKey === finding.groupKey
+  );
+  const streamsFirst = (stream?.prefer ?? options?.prefer ?? 'streams') === 'streams';
   const indexers = finding.canSearch && !!sources?.some((source) => source.enabled);
   const name =
     finding.kind === 'episode'
       ? `${finding.groupTitle} - ${episodeNumber(finding)} - ${finding.title}`
       : finding.title;
   const both = finding.canStream && indexers;
+  const videos = finding.canStream && (
+    <section key="videos">
+      {both && <h3>Stream</h3>}
+      <Videos finding={finding} />
+    </section>
+  );
+  const releases = indexers && (
+    <section key="releases">
+      {both && <h3>Indexers</h3>}
+      <Releases finding={finding} />
+    </section>
+  );
   return (
     <Modal title={`Interactive Search - ${name}`} onClose={onClose} wide>
-      {finding.canStream && (
-        <>
-          {both && <h3>Stream</h3>}
-          <Videos finding={finding} />
-        </>
-      )}
-      {indexers && (
-        <>
-          {both && <h3>Indexers</h3>}
-          <Releases finding={finding} />
-        </>
+      {readingStreams || readingOptions ? (
+        <Loading />
+      ) : streamsFirst ? (
+        [videos, releases]
+      ) : (
+        [releases, videos]
       )}
     </Modal>
   );

@@ -201,7 +201,11 @@ def test_an_import_comes_to_what_the_original_made_of_the_file(start):
     assert options == {
         name.split("_")[0] + "".join(part.capitalize() for part in name.split("_")[1:]): value
         for name, value in RECORDED["options"].items()
-    }
+    } | {
+        "prefer": "streams",
+        "headStartHours": 24,
+        "autoSearch": False,
+    }  # which the original doesn't have
     with client.app.state.sessions() as session:
         streams = session.scalars(select(Stream).order_by(Stream.id)).all()
         assert not any(stream.automatic for stream in streams)

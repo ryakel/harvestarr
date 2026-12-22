@@ -11,7 +11,7 @@ from ..streaming.config import GROUPS, full_url, resolve
 from ..streaming.site import StreamError
 from ..streaming.videos import pick
 from .deps import ApiModel, Config, Db, not_in_demo
-from .stream_settings import SettingsIn, Text, checked, find_service, password_for
+from .stream_settings import Prefer, SettingsIn, Text, checked, find_service, password_for
 
 router = APIRouter(prefix="/stream", tags=["streams"])
 
@@ -25,6 +25,7 @@ class StreamIn(SettingsIn):
     url: Text = ""  # with a service, it can be relative or empty
     enabled: bool = True
     automatic: bool = False
+    prefer: Prefer | None = None  # None follows the options
 
 
 class TestIn(StreamIn):

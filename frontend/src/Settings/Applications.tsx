@@ -216,8 +216,8 @@ function Editor({ application, onClose }: { application: Application | null; onC
         </label>
         <small className="muted">
           Adds a search button to missing items. {form.kind === 'sonarr' ? 'Sonarr' : 'Radarr'} then
-          downloads what it finds, or a release you pick, by its own rules. Harvestarr never
-          does this by itself.
+          downloads what it finds, or a release you pick, by its own rules. Harvestarr only
+          does this by itself if you turn that on under Settings &gt; Sources.
         </small>
         {form.kind === 'sonarr' && (
           <>

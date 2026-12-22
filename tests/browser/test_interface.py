@@ -321,3 +321,43 @@ def test_settings_that_used_to_be_in_a_file(page, library, tmp_path):
     page.screenshot(path=tmp_path / "streams.png", full_page=True)
     page.get_by_role("button", name="Members", exact=False).first.click()
     expect(dialog.get_by_role("combobox", name="Cookies File")).to_have_value("members.txt")
+
+
+def test_which_source_goes_first(page, library, upstream, tmp_path):
+    url, api = library.url, page.context.request
+    [sonarr] = [
+        row for row in api.get(f"{url}/api/v1/application").json() if row["kind"] == "sonarr"
+    ]
+    body = {"kind": "sonarr", "name": "Sonarr", "baseUrl": sonarr["baseUrl"]}
+    body |= {"allowSearch": True, "allowImport": True}
+    assert api.put(f"{url}/api/v1/application/{sonarr['id']}", data=body).ok
+    source = {"name": "Prowlarr", "baseUrl": upstream("prowlarr").url, "apiKey": "demo"}
+    assert api.post(f"{url}/api/v1/source", data=source).ok
+    stream = {"applicationId": sonarr["id"], "seriesKey": "tvdb-series:400001"}
+    stream |= {"url": "https://www.youtube.com/@harbor"}
+    assert api.post(f"{url}/api/v1/stream", data=stream).ok
+    dialog = page.get_by_role("dialog")
+
+    def order():
+        page.goto(f"{url}/wanted/episodes")
+        page.get_by_role("button", name="Interactive search for Low Tide").click()
+        expect(dialog.get_by_role("table")).to_have_count(2)
+        return dialog.get_by_role("heading", level=3).all_inner_texts()
+
+    assert order() == ["Stream", "Indexers"]
+    page.goto(f"{url}/settings/sources")
+    page.get_by_label("First Choice").select_option(label="Indexers, through Sonarr")
+    page.get_by_label("Hours for Sonarr").fill("12")
+    save = page.get_by_role("button", name="Save Order")
+    save.click()
+    expect(save).to_be_disabled()
+    page.screenshot(path=tmp_path / "order.png", full_page=True)
+    assert order() == ["Indexers", "Stream"]
+    page.screenshot(path=tmp_path / "both.png")
+    # The stream itself has the last word.
+    page.goto(f"{url}/settings/streams")
+    page.get_by_role("button", name="Harbor Lights").click()
+    dialog.get_by_label("Goes First").select_option(label="This stream")
+    dialog.get_by_role("button", name="Save").click()
+    expect(dialog).to_have_count(0)
+    assert order() == ["Stream", "Indexers"]

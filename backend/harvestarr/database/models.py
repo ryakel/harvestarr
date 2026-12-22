@@ -129,6 +129,8 @@ class Stream(StreamSettings, Base):
     enabled: Mapped[bool] = mapped_column(default=True)
     # Whether to download missing episodes without being asked.
     automatic: Mapped[bool] = mapped_column(default=False)
+    # Overrides StreamOptions.prefer for this stream.
+    prefer: Mapped[str | None] = mapped_column(String(8))
     checked_at: Mapped[datetime | None]
     last_error: Mapped[str | None]
 
@@ -151,6 +153,12 @@ class StreamOptions(Base):
     exponential_backoff: Mapped[bool] = mapped_column(default=True)
     backoff_multiplier: Mapped[float] = mapped_column(default=2.0)
     backoff_max: Mapped[int] = mapped_column(default=3600)
+    # Which goes first for an episode: "streams", or "indexers", which Sonarr looks after.
+    prefer: Mapped[str] = mapped_column(String(8), default="streams", server_default="streams")
+    # With indexers first, how many hours Sonarr gets before a stream is used automatically.
+    head_start_hours: Mapped[int] = mapped_column(default=24, server_default="24")
+    # Whether Harvestarr asks Sonarr to search by itself when it is the indexers' turn.
+    auto_search: Mapped[bool] = mapped_column(default=False, server_default=false())
 
 
 class Finding(Base):

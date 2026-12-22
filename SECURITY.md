@@ -9,7 +9,9 @@ What to know when running Harvestarr:
 - The API never returns stored application keys, and won't reuse one for a different URL.
 - Create the login right after the first start. Until then, anyone who can reach it can.
 - With Allow Searches on, anyone signed in or holding the API key can start searches in that
-  application and hand it releases, which may download files. It is off by default.
+  application and hand it releases, which may download files. It is off by default. If "Ask Sonarr to
+  search without a click" is on as well, Harvestarr starts searches itself for series with an
+  automatic stream.
 - With Allow Imports on, they can also have Harvestarr download videos from the sites in
   Allowed Sites and have Sonarr import them. It is off by default, and never replaces
   a file that Sonarr already had when Harvestarr checked. For a stream set to automatic, this

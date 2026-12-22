@@ -1,19 +1,28 @@
 """Pick and queue videos without being asked, for the streams where the user turned that on.
 
-It only chooses. Every check before a download and before an import is the same as for a video
-the user picked, and is made by the Downloader.
+It only chooses the source. For a stream, the Downloader makes the same checks as for a video the
+user picked. For indexers, Sonarr is asked to search, and does everything else.
 """
 
 import logging
 import threading
-from datetime import timedelta
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from ..actions import ACTIVE_DOWNLOAD, blocked, excluded
 from ..core.time import utcnow
-from ..database.models import Application, Download, Finding, Stream, StreamService
+from ..database.models import (
+    Action,
+    Application,
+    Download,
+    Finding,
+    Stream,
+    StreamOptions,
+    StreamService,
+)
 from .config import StreamConfig, resolve
 from .downloads import Downloader, RefusedError
 from .site import StreamError, Video
@@ -21,6 +30,20 @@ from .videos import Videos
 
 logger = logging.getLogger(__name__)
 LONGEST_WAIT_HOURS = 24
+SEARCH_TIME = timedelta(hours=1)  # for a search to put something in the queue
+ASK_AGAIN = timedelta(days=30)
+MAX_SEARCHES = 5  # in one pass, because indexers limit how much they can be asked
+
+
+@dataclass
+class Pass:
+    """One look at all wanted episodes of one application."""
+
+    options: StreamOptions
+    may_ask: bool  # whether Sonarr may be asked to search without a click
+    searches: int = 0
+    failed: dict[int, str] = field(default_factory=dict)  # streams not usable this time
+    stale: dict[int, str] = field(default_factory=dict)  # usable, but only with an older list
 
 
 def may_try(last: Download | None) -> bool:
@@ -82,6 +105,12 @@ class Automatic:
         if self._downloader.staging is None:
             return 0
         with self._sessions() as session:
+            options = session.scalar(select(StreamOptions)) or StreamOptions(
+                prefer="streams", head_start_hours=24, auto_search=False
+            )
+            allowed = session.scalar(
+                select(Application.allow_search).where(Application.id == application_id)
+            )
             streams: dict[str, list[tuple[Stream, StreamConfig]]] = {}
             for stream, service in session.execute(
                 select(Stream, StreamService)
@@ -109,20 +138,23 @@ class Automatic:
                 )
                 .order_by(Finding.sort_title, Finding.season, Finding.episode)
             ).all()
-        failed: dict[int, str] = {}  # not usable in this pass
-        stale: dict[int, str] = {}  # usable, but only with an older list
+        turn = Pass(options, may_ask=bool(options.auto_search and allowed))
         queued = 0
         for finding in wanted:
             if self._stopping.is_set():
                 return queued
-            queued += self._try(finding, streams[finding.group_key], failed, stale)
+            queued += self._try(finding, streams[finding.group_key], turn)
         ids = [stream.id for rows in streams.values() for stream, _ in rows]
-        self._note(ids, stale | failed)
+        self._note(ids, turn.stale | turn.failed)
         if queued:
             logger.info("Queued %d videos by itself", queued)
         return queued
 
-    def _try(self, finding: Finding, streams: list, failed: dict, stale: dict) -> bool:
+    def _try(self, finding: Finding, streams: list, turn: "Pass") -> bool:
+        """Use the source whose turn it is. Return whether a video was queued."""
+        searcher = self._downloader.searcher
+        if blocked(finding) or searcher.out_of_scope(finding):
+            return False
         with self._sessions() as session:
             last = session.scalar(
                 select(Download)
@@ -130,22 +162,39 @@ class Automatic:
                 .order_by(Download.id.desc())
                 .limit(1)
             )
-        if blocked(finding) or not may_try(last):
+            asked = session.scalar(
+                select(func.max(Action.requested_at)).where(
+                    Action.application_id == finding.application_id,
+                    Action.finding_key == finding.key,
+                    Action.kind.in_(("search", "grab")),
+                    Action.status.in_(("sent", "unknown")),
+                    Action.requested_at > utcnow() - ASK_AGAIN,
+                )
+            )
+        if not may_try(last):
+            # The stream let us down, so the indexers are next.
+            if last.status == "failed" and not last.kept and asked is None:
+                self._ask(finding, turn)
             return False
         choice: tuple[int, Video] | None = None
+        ask = tried = unread = False
         for stream, config in streams:
-            out = finding.release_date
-            if out and out + timedelta(minutes=config.offset_minutes) > utcnow():
+            state = self._turn_of(finding, stream, config, turn, asked)
+            ask = ask or state == "ask"
+            if state != "stream":
                 continue
-            if stream.id in failed:
+            if stream.id in turn.failed:
+                unread = True
                 continue
             try:
                 matched = self._videos.find(config, finding.title)
             except StreamError as error:
-                failed[stream.id] = str(error)
+                turn.failed[stream.id] = str(error)
+                unread = True
                 continue
+            tried = True
             if matched.problem:
-                stale[stream.id] = matched.problem
+                turn.stale[stream.id] = matched.problem
             if matched.videos:
                 first = matched.videos[0]
                 if last is None or first.url != last.url:
@@ -154,6 +203,9 @@ class Automatic:
                 # This one failed before, so see whether another stream has the episode too.
                 choice = choice or (stream.id, first)
         if choice is None:
+            # A stream that couldn't be read may still have it.
+            if asked is None and (ask or (tried and not unread)):
+                self._ask(finding, turn)
             return False
         stream_id, video = choice
         attempts = last.attempts + 1 if last and last.status != "imported" else 1
@@ -163,6 +215,37 @@ class Automatic:
             logger.info("Not downloading %s: %s", finding.title, error)
             return False
         return True
+
+    @staticmethod
+    def _turn_of(
+        finding: Finding,
+        stream: Stream,
+        config: StreamConfig,
+        turn: "Pass",
+        asked: datetime | None,
+    ) -> str:
+        """Whether to use the stream, to ask Sonarr to search first, or to wait."""
+        now, out = utcnow(), finding.release_date
+        if out and out + timedelta(minutes=config.offset_minutes) > now:
+            return "wait"
+        if (stream.prefer or turn.options.prefer) == "streams":
+            return "stream"
+        head_start = timedelta(hours=turn.options.head_start_hours)
+        if not turn.may_ask:
+            # An old episode counts from when it was found missing, or Sonarr would get no time.
+            known = max(out, finding.first_seen_at) if out else finding.first_seen_at
+            return "stream" if known + head_start <= now else "wait"
+        if out and out + head_start > now:
+            return "wait"  # Sonarr sees new releases by itself
+        if asked is None:
+            return "ask"
+        return "stream" if asked + SEARCH_TIME <= now else "wait"
+
+    def _ask(self, finding: Finding, turn: "Pass") -> None:
+        """Have Sonarr search its indexers. Which release to take, and how, is up to Sonarr."""
+        if turn.may_ask and turn.searches < MAX_SEARCHES and not self._stopping.is_set():
+            turn.searches += 1
+            self._downloader.searcher.search([finding.id], automatic=True)
 
     def _note(self, stream_ids: list[int], problems: dict[int, str]) -> None:
         with self._sessions.begin() as session:

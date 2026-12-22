@@ -1,6 +1,7 @@
 """What Harvestarr asks of an application: rechecked first, always recorded.
 
-A user starts each one, except for imports from a stream they set to automatic.
+A user starts each one, except for series with a stream they set to automatic: imports, and
+searches if they turned those on too.
 """
 
 import logging
@@ -91,7 +92,7 @@ class Searcher:
                 )
             )
 
-    def search(self, finding_ids: list[int]) -> list[Action]:
+    def search(self, finding_ids: list[int], automatic: bool = False) -> list[Action]:
         with self.lock:
             with self._sessions() as session:
                 rows = session.execute(
@@ -106,7 +107,7 @@ class Searcher:
             return [
                 action
                 for application, findings in by_application.values()
-                for action in self._search_in(application, findings)
+                for action in self._search_in(application, findings, automatic)
             ]
 
     def grab(self, finding_id: int, release: Release) -> Action | None:
@@ -151,12 +152,17 @@ class Searcher:
                     release.title,
                 )
 
-    def _search_in(self, application: Application, findings: list[Finding]) -> list[Action]:
+    def _search_in(
+        self, application: Application, findings: list[Finding], automatic: bool
+    ) -> list[Action]:
+        def record(finding: Finding, status: str, message: str) -> Action:
+            return self._record(application, finding, status, message, automatic=automatic)
+
         actions = []
         ready = []
         for finding in findings:
             if reason := self.refusal(application, finding, "search"):
-                actions.append(self._record(application, finding, "refused", reason))
+                actions.append(record(finding, "refused", reason))
             else:
                 ready.append(finding)
         if not ready:
@@ -165,11 +171,9 @@ class Searcher:
             try:
                 queue = open_for_search(client, application.kind)
             except UpstreamError as error:
-                return actions + [
-                    self._record(application, finding, "failed", redact(error)) for finding in ready
-                ]
+                return actions + [record(finding, "failed", redact(error)) for finding in ready]
             for finding in ready:
-                actions.append(self._search_one(client, application, finding, queue))
+                actions.append(self._search_one(client, application, finding, queue, automatic))
         return actions
 
     def out_of_scope(self, finding: Finding) -> str | None:
@@ -223,19 +227,19 @@ class Searcher:
         }
         return still_missing(client, application.kind, finding.upstream_id, expected)
 
-    def _search_one(self, client, application, finding, queue) -> Action:
+    def _search_one(self, client, application, finding, queue, automatic) -> Action:
         try:
             reason = self.live_refusal(client, application, finding, queue)
         except UpstreamError as error:
-            return self._record(application, finding, "failed", redact(error))
+            return self._record(application, finding, "failed", redact(error), automatic=automatic)
         if reason:
-            return self._record(application, finding, "refused", reason)
+            return self._record(application, finding, "refused", reason, automatic=automatic)
 
         def start() -> tuple[bool, str]:
             client.start_search(application.kind, finding.upstream_id)
             return True, f"{application.name} is searching its indexers"
 
-        return self.send(application, finding, start)
+        return self.send(application, finding, start, automatic=automatic)
 
     def send(
         self,

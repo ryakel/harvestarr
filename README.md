@@ -16,6 +16,8 @@ searches, grabs or imports. It never deletes anything in them, or changes what i
 - **Streams**: tell it which YouTube channel or playlist a series is on. Interactive Search then
   shows matching videos. Harvestarr downloads the one you pick, checks it and has Sonarr import
   it. Set a stream to automatic, and it does this for every missing episode by itself
+- **Which goes first**: choose between indexers and streams, for everything or one series. Sonarr
+  still picks the release and downloads it with its own client
 - **Exclusions**: hide a movie, an episode or a whole collection, and it stays hidden
 
 If Sonarr or Radarr is offline, half-answers, or suddenly claims to be empty, Harvestarr
