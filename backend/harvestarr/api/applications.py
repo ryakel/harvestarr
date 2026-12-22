@@ -25,6 +25,7 @@ class ApplicationOut(ApiModel):
     last_success_at: datetime | None
     last_error: str | None
     empty_library_held: bool
+    allow_search: bool
 
 
 class ApplicationIn(ApiModel):
@@ -34,6 +35,7 @@ class ApplicationIn(ApiModel):
     # Omit when editing to keep the stored key.
     api_key: Annotated[str, Field(min_length=1, pattern=r"^[\x21-\x7e]+$")] | None = None
     enabled: bool = True
+    allow_search: bool = False
 
 
 class TestIn(ApplicationIn):
@@ -98,6 +100,7 @@ def update(application_id: int, body: ApplicationIn, request: Request, db: Db) -
     application.name = body.name
     application.base_url = body.base_url
     application.enabled = body.enabled
+    application.allow_search = body.allow_search
     db.commit()
     request.app.state.scheduler.request([application.id])
     return ApplicationOut.model_validate(application)

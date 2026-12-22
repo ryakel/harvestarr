@@ -136,3 +136,28 @@ def test_a_phone_never_scrolls_sideways(page, library, path):
     page.get_by_role("button", name="Menu").click()
     page.get_by_role("link", name="Settings").click()
     expect(page.get_by_role("heading", name="Applications").first).to_be_attached()
+
+
+def test_searching_is_opt_in(page, library):
+    page.goto(f"{library.url}/wanted/movies")
+    button = page.get_by_role("button", name="Search for Glass Harbor")
+    expect(row(page, "Glass Harbor")).to_be_visible()
+    expect(button).to_have_count(0)
+
+    page.goto(f"{library.url}/settings/applications")
+    page.get_by_role("button", name="Radarr").click()
+    page.get_by_label("Allow Searches").check()
+    page.get_by_role("button", name="Save").click()
+    expect(page.get_by_text("Searches Allowed")).to_be_visible()
+
+    page.goto(f"{library.url}/wanted/movies")
+    button.click()
+    expect(page.get_by_text("Search Started")).to_be_visible()
+    button.click()
+    expect(page.get_by_text("It was searched for in the last 10 minutes")).to_be_visible()
+    # Already in the queue, so there is nothing to offer.
+    expect(row(page, "Saltmarsh Rising")).to_be_visible()
+    expect(page.get_by_role("button", name="Search for Saltmarsh Rising")).to_have_count(0)
+
+    page.get_by_role("link", name="Activity").click()
+    expect(page.get_by_role("row").filter(has_text="Glass Harbor (2024)")).to_have_count(2)

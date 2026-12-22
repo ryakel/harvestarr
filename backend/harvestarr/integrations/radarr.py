@@ -121,6 +121,7 @@ def _library_finding(
         sort_title=_sort(movie.title, movie.sort_title),
         year=movie.year or None,
         release_date=movie.home_release or movie.in_cinemas,
+        upstream_id=movie.id,
         reason="missingFile",
         explanation="Radarr tracks this movie but has no file for it.",
         monitored=movie.monitored,

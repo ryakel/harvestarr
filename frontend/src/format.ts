@@ -1,4 +1,4 @@
-import type { Finding } from './api';
+import type { Action, Finding } from './api';
 
 export const formatDate = (iso: string | null) =>
   iso
@@ -30,6 +30,14 @@ export const episodeNumber = (finding: Finding) =>
 
 export type Tone = 'default' | 'info' | 'success' | 'warning' | 'danger' | 'queue';
 
+export const ACTION_STATUS: Record<Action['status'], { text: string; tone: Tone }> = {
+  sending: { text: 'Sending', tone: 'info' },
+  sent: { text: 'Search Started', tone: 'success' },
+  refused: { text: 'Not Searched', tone: 'warning' },
+  failed: { text: 'Failed', tone: 'danger' },
+  unknown: { text: 'Unknown', tone: 'warning' },
+};
+
 /** The one thing most worth knowing about an item right now. */
 export function statusOf(finding: Finding): { text: string; tone: Tone } {
   switch (finding.acquisition) {
@@ -55,7 +63,7 @@ export function statusOf(finding: Finding): { text: string; tone: Tone } {
     : { text: 'Missing', tone: 'warning' };
 }
 
-/** What the user could do next. Harvestarr itself does nothing in this version. */
+/** What the user could do next. */
 export function nextStep(finding: Finding): string {
   const app = finding.applicationName;
   if (finding.excluded) {
@@ -84,5 +92,7 @@ export function nextStep(finding: Finding): string {
   if (finding.availability !== 'available') {
     return `Wait. ${app} is monitoring it and can pick it up after release.`;
   }
-  return `Search for it in ${app}.`;
+  return finding.canSearch
+    ? `Choose Search to have ${app} look for it now.`
+    : `Search for it in ${app}, or allow searches for ${app} under Settings > Applications.`;
 }

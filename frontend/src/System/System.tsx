@@ -63,7 +63,7 @@ export function Status() {
           <dt>Config Directory</dt>
           <dd>{status.configDirectory}</dd>
           <dt>Mode</dt>
-          <dd>{status.demo ? 'Demo, synthetic data' : 'Read-only discovery'}</dd>
+          <dd>{status.demo ? 'Demo, synthetic data' : 'Discovery'}</dd>
           <dt>License</dt>
           <dd>GPL-3.0</dd>
         </dl>

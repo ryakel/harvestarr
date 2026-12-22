@@ -36,6 +36,7 @@ class FindingDraft:
     identity_confirmed: bool
     evidence: tuple[Evidence, ...]
     external_ids: dict[str, int | str]
+    upstream_id: int | None = None
     group_key: str | None = None
     group_title: str | None = None
     year: int | None = None

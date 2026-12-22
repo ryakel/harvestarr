@@ -13,6 +13,10 @@ def render_item(kind, item, _context):
 
 
 with engine.connect() as connection:
+    # SQLite changes some tables by copying and dropping them. With foreign keys on, the
+    # drop would cascade and delete everything that refers to the table.
+    connection.exec_driver_sql("PRAGMA foreign_keys = OFF")
+    connection.commit()
     context.configure(
         connection=connection,
         target_metadata=Base.metadata,
@@ -21,3 +25,7 @@ with engine.connect() as connection:
     )
     with context.begin_transaction():
         context.run_migrations()
+        if broken := connection.exec_driver_sql("PRAGMA foreign_key_check").fetchall():
+            raise RuntimeError(f"Migration left broken references: {broken[:5]}")
+    connection.commit()
+    connection.exec_driver_sql("PRAGMA foreign_keys = ON")

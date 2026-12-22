@@ -11,6 +11,7 @@ import { ApiError, urlBase, useSession } from './api';
 import { Alert, Loading } from './Components/ui';
 import { Shell } from './Components/Shell';
 import { Login } from './Login';
+import { History } from './Activity/History';
 import { applyTheme, storedTheme } from './preferences';
 import { Applications } from './Settings/Applications';
 import { General, UiSettings } from './Settings/General';
@@ -52,6 +53,7 @@ function App() {
         <Route path="/wanted/movies" element={<Missing key="movie" kind="movie" />} />
         <Route path="/wanted/episodes" element={<Missing key="episode" kind="episode" />} />
         <Route path="/wanted/collections" element={<Collections />} />
+        <Route path="/activity/history" element={<History />} />
         <Route path="/settings/applications" element={<Applications />} />
         <Route path="/settings/general" element={<General />} />
         <Route path="/settings/ui" element={<UiSettings />} />

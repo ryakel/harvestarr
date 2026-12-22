@@ -6,6 +6,7 @@ from conftest import AVATAR_5, BACK_TO_THE_FUTURE, FIREFLY, LOOSE_MOVIE, docker,
 from harvestarr.integrations import client as client_module
 from harvestarr.integrations import discover
 from harvestarr.integrations.client import ArrClient, UpstreamError
+from harvestarr.integrations.search import SearchClient, open_for_search, still_missing
 
 
 def scan(app, kind=None, url=None, api_key=None):
@@ -93,6 +94,49 @@ def test_a_wrong_connection_is_refused(app):
     other = "radarr" if app.kind == "sonarr" else "sonarr"
     with pytest.raises(UpstreamError, match=f"Expected {other.capitalize()}"):
         scan(app, kind=other)
+
+
+def test_a_search_is_accepted_and_changes_nothing_else(app):
+    name, resource, field = (
+        ("MoviesSearch", "movie", "movieIds")
+        if app.kind == "radarr"
+        else ("EpisodeSearch", "episode", "episodeIds")
+    )
+    # Unmonitored and not queued. Searching must not turn monitoring on.
+    finding = next(
+        f
+        for f in scan(app).findings
+        if f.reason == "missingFile" and not f.monitored and f.season != 0
+    )
+    path = f"{resource}/{finding.upstream_id}"
+    before = app.get(path)
+    expected = {
+        "title": finding.title,
+        "tmdb": finding.external_ids.get("tmdb"),
+        "tvdb": finding.external_ids.get("tvdbEpisode"),
+        "number": (finding.season, finding.episode),
+    }
+    with SearchClient(app.url, app.api_key) as client:
+        open_for_search(client, app.kind)
+        assert still_missing(client, app.kind, finding.upstream_id, expected) is None
+        client.start_search(app.kind, finding.upstream_id)
+
+    def finished():
+        return next(
+            (
+                c
+                for c in app.get("command")
+                if c["name"] == name
+                and c["body"][field] == [finding.upstream_id]
+                and c["status"] == "completed"
+            ),
+            None,
+        )
+
+    assert wait_until(finished, "the search to finish")["trigger"] == "manual"
+    after = app.get(path)
+    assert (after["monitored"], after["hasFile"]) == (False, False)
+    assert {k for k in before if before[k] != after.get(k)} <= {"lastSearchTime"}
 
 
 def test_a_lost_download_client_makes_the_queue_unknown(app):

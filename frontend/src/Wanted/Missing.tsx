@@ -3,6 +3,7 @@ import {
   faBan,
   faCircleQuestion,
   faFilter,
+  faMagnifyingGlass,
   faRotateLeft,
   faTableColumns,
 } from '@fortawesome/free-solid-svg-icons';
@@ -14,6 +15,7 @@ import {
   useExclude,
   useHealth,
   useScan,
+  useSearch,
   useTasks,
   useWanted,
 } from '../api';
@@ -30,7 +32,7 @@ import {
   ToolbarButton,
   ToolbarMenu,
 } from '../Components/ui';
-import { episodeNumber, formatDate, formatRelative, statusOf } from '../format';
+import { ACTION_STATUS, episodeNumber, formatDate, formatRelative, statusOf } from '../format';
 import { useStored } from '../preferences';
 import { FindingDetails } from './FindingDetails';
 
@@ -148,6 +150,8 @@ const COLUMNS: Record<'movie' | 'episode', (open: (row: Finding) => void) => Col
   ],
 };
 
+const SEARCH_LIMIT = 20; // the API's limit
+
 const DEFAULT_SORT: Record<'movie' | 'episode', Sort> = {
   movie: { key: 'title', direction: 'ascending' },
   episode: { key: 'releaseDate', direction: 'descending' },
@@ -183,6 +187,15 @@ export function Missing({ kind }: { kind: 'movie' | 'episode' }) {
   const { data: tasks } = useTasks();
   const scan = useScan();
   const exclude = useExclude();
+  const searching = useSearch();
+  const { data: applications } = useApplications();
+  const searchable = applications?.some(
+    (app) => app.allowSearch && app.kind === (kind === 'movie' ? 'radarr' : 'sonarr')
+  );
+  const toSearch =
+    data?.records
+      .filter((row) => selected.has(row.id) && row.canSearch && !row.excluded)
+      .map((row) => row.id) ?? [];
   const showingExcluded = filter === 'excluded';
 
   // A new view starts at its first page; never act on rows no longer shown.
@@ -212,6 +225,14 @@ export function Missing({ kind }: { kind: 'movie' | 'episode' }) {
       className: 'cell-actions',
       render: (row) => (
         <>
+          {row.canSearch && !row.excluded && (
+            <IconButton
+              icon={faMagnifyingGlass}
+              label={`Search for ${row.title}`}
+              onClick={() => searching.mutate([row.id])}
+              disabled={searching.isPending}
+            />
+          )}
           <IconButton
             icon={faCircleQuestion}
             label={`Why is ${row.title} missing?`}
@@ -242,6 +263,15 @@ export function Missing({ kind }: { kind: 'movie' | 'episode' }) {
                 onClick={() => scan.mutate({})}
               />
               <span className="toolbar-separator" />
+              {searchable && (
+                <ToolbarButton
+                  icon={faMagnifyingGlass}
+                  label="Search Selected"
+                  disabled={toSearch.length === 0 || toSearch.length > SEARCH_LIMIT}
+                  busy={searching.isPending}
+                  onClick={() => searching.mutate(toSearch, { onSuccess: () => setSelected(new Set()) })}
+                />
+              )}
               <ToolbarButton
                 icon={showingExcluded ? faRotateLeft : faBan}
                 label={showingExcluded ? 'Restore Selected' : 'Exclude Selected'}
@@ -288,6 +318,17 @@ export function Missing({ kind }: { kind: 'movie' | 'episode' }) {
         <span className="muted">Showing: {FILTERS.find((item) => item.value === filter)?.label}</span>
       </div>
       {exclude.error && <Alert tone="danger">{exclude.error.message}</Alert>}
+      {toSearch.length > SEARCH_LIMIT && (
+        <Alert tone="warning">
+          Search for up to {SEARCH_LIMIT} at a time. Each one queries every indexer.
+        </Alert>
+      )}
+      {searching.error && <Alert tone="danger">{searching.error.message}</Alert>}
+      {searching.data?.map((action) => (
+        <Alert key={action.id} tone={ACTION_STATUS[action.status].tone}>
+          <strong>{action.title}</strong>: {ACTION_STATUS[action.status].text}. {action.message}
+        </Alert>
+      ))}
       {scan.error && <Alert tone="danger">{scan.error.message}</Alert>}
       {error && <Alert tone="danger">Error loading missing items: {error.message}</Alert>}
       {!data && !error && <Loading />}

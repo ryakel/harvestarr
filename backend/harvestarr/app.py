@@ -11,7 +11,8 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from sqlalchemy import select
 
 from . import __version__
-from .api import applications, auth, system, wanted
+from .actions import Searcher
+from .api import actions, applications, auth, system, wanted
 from .api.deps import require_auth
 from .core.auth import get_auth
 from .core.ratelimit import AttemptLimiter
@@ -38,6 +39,7 @@ def _seed_demo(sessions, settings: Settings) -> None:
                 )
                 session.add(row)
             row.base_url = url
+            row.allow_search = True
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -55,10 +57,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             _seed_demo(sessions, settings)
         scanner = Scanner(sessions)
         scanner.recover_interrupted()
+        searcher = Searcher(sessions)
+        searcher.recover_interrupted()
         scheduler = Scheduler(sessions, scanner, timedelta(minutes=settings.scan_interval_minutes))
         app.state.engine = engine
         app.state.sessions = sessions
         app.state.scheduler = scheduler
+        app.state.searcher = searcher
         scheduler.start()
         yield
         scheduler.stop()
@@ -81,6 +86,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     protected = APIRouter(dependencies=[Depends(require_auth)])
     protected.include_router(applications.router)
     protected.include_router(wanted.router)
+    protected.include_router(actions.router)
     protected.include_router(system.router)
     api.include_router(protected)
 

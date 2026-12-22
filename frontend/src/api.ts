@@ -35,6 +35,7 @@ export interface Finding {
   firstSeenAt: string;
   lastSeenAt: string;
   excluded: boolean;
+  canSearch: boolean;
 }
 
 export interface Page<T> {
@@ -63,6 +64,7 @@ export interface Application {
   baseUrl: string;
   enabled: boolean;
   version: string | null;
+  allowSearch: boolean;
   lastSuccessAt: string | null;
   lastError: string | null;
 }
@@ -74,6 +76,7 @@ export interface ApplicationInput {
   baseUrl: string;
   apiKey?: string;
   enabled: boolean;
+  allowSearch: boolean;
 }
 
 export interface Health {
@@ -106,6 +109,16 @@ export interface ScanEvent {
   resolved: number;
   openFindings: number;
   message: string | null;
+}
+
+export interface Action {
+  id: number;
+  applicationName: string;
+  title: string;
+  kind: 'search';
+  status: 'sending' | 'sent' | 'refused' | 'failed' | 'unknown';
+  message: string | null;
+  requestedAt: string;
 }
 
 export interface SystemStatus {
@@ -239,6 +252,17 @@ export function useScan() {
     mutationFn: (options: { applicationId?: number; acceptEmptyLibrary?: boolean }) =>
       request('POST', 'command', { name: 'DiscoveryScan', ...options }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['tasks'] }),
+  });
+}
+
+export const useHistory = () =>
+  useQuery({ queryKey: ['history'], queryFn: () => get<Action[]>('history') });
+
+export function useSearch() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (findingIds: number[]) => request<Action[]>('POST', 'search', { findingIds }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['history'] }),
   });
 }
 

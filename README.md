@@ -2,13 +2,15 @@
 
 Harvestarr finds what your Sonarr and Radarr libraries are missing and explains why.
 
-**Status: early development.** This version only reads. It never adds, searches for,
-downloads or changes anything in Sonarr or Radarr.
+**Status: early development.** Harvestarr only reads from Sonarr and Radarr, unless you allow
+searches. It never adds or deletes anything in them, or changes what is monitored.
 
 - **Missing Movies**: movies with no file, and collection entries Radarr doesn't track
 - **Missing Episodes**: aired episodes with no file, including specials
 - **Incomplete Collections**: what you own, and what would complete each one
 - **Why?**: every item shows what was checked, what is uncertain and what you can do next
+- **Search**: once you allow it for an application, have Sonarr or Radarr look for an item.
+  Harvestarr first rechecks the item and the queue, and lists every attempt in History
 - **Exclusions**: hide a movie, an episode or a whole collection, and it stays hidden
 
 If Sonarr or Radarr is offline, half-answers, or suddenly claims to be empty, Harvestarr
