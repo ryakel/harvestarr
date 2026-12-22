@@ -96,6 +96,20 @@ def test_login_lifecycle(api, tmp_path):
     assert api.get("/api/v1/health").status_code == 200
 
 
+def test_password_guessing_is_limited(api):
+    key = api.get("/api/v1/system/apikey").json()["apiKey"]
+    wrong = LOGIN | {"password": "wrong password"}
+    codes = [api.post("/api/v1/auth/login", json=wrong).status_code for _ in range(11)]
+    assert codes == [401] * 10 + [429]
+    refused = api.post("/api/v1/auth/login", json=LOGIN)  # even the right one must wait
+    assert refused.status_code == 429
+    assert 0 < int(refused.headers["Retry-After"]) <= 900
+    # A guesser cannot lock out a session or a script.
+    assert api.get("/api/v1/health").status_code == 200
+    api.post("/api/v1/auth/logout")
+    assert api.get("/api/v1/health", headers={"X-Api-Key": key}).status_code == 200
+
+
 def test_default_view_shows_only_wanted_and_released(library):
     movies = titles(library, "/api/v1/wanted/movie")
     assert "The Cartographer: Edge of the Map" in movies

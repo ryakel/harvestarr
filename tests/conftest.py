@@ -13,27 +13,37 @@ from harvestarr.integrations.client import ArrClient
 
 
 @pytest.fixture
-def upstream():
-    """Start synthetic applications on real sockets."""
+def serve():
+    """Run ASGI applications on real sockets."""
     servers = []
 
-    def start(kind: str) -> SimpleNamespace:
-        app = create(kind)
+    def start(app) -> str:
         server = uvicorn.Server(uvicorn.Config(app, port=0, log_level="error"))
         thread = threading.Thread(target=server.run, daemon=True)
         thread.start()
         deadline = time.monotonic() + 10
         while not server.started:
-            assert time.monotonic() < deadline, "synthetic server did not start"
+            assert time.monotonic() < deadline, "server did not start"
             time.sleep(0.01)
         servers.append((server, thread))
         port = server.servers[0].sockets[0].getsockname()[1]
-        return SimpleNamespace(state=app.state, url=f"http://127.0.0.1:{port}")
+        return f"http://127.0.0.1:{port}"
 
     yield start
     for server, thread in servers:
         server.should_exit = True
         thread.join(5)
+
+
+@pytest.fixture
+def upstream(serve):
+    """Start synthetic applications."""
+
+    def start(kind: str) -> SimpleNamespace:
+        app = create(kind)
+        return SimpleNamespace(state=app.state, url=serve(app))
+
+    return start
 
 
 @pytest.fixture

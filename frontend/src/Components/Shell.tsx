@@ -8,10 +8,9 @@ import {
   faRightFromBracket,
   faWheatAwn,
 } from '@fortawesome/free-solid-svg-icons';
-import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
-import { request, useHealth, useRefreshAfterScans, useSummary } from '../api';
+import { request, urlBase, useHealth, useRefreshAfterScans, useSummary } from '../api';
 
 interface Item {
   title: string;
@@ -75,15 +74,14 @@ function Badge({ count, tone = 'info' }: { count?: number; tone?: string }) {
 export function Shell({ demo, children }: { demo: boolean; children: ReactNode }) {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
-  const client = useQueryClient();
   const sections = useSections();
   useRefreshAfterScans();
   useEffect(() => setOpen(false), [pathname]);
 
   const logout = async () => {
     await request('POST', 'auth/logout');
-    client.clear();
-    await client.invalidateQueries();
+    // A full page load, so nothing from the library stays in memory or on screen.
+    window.location.assign(`${urlBase}/`);
   };
 
   return (

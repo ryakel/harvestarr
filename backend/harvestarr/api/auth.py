@@ -1,3 +1,4 @@
+import math
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -66,6 +67,15 @@ def setup(
 
 @router.post("/login", status_code=204)
 def login(body: Credentials, request: Request, response: Response, db: Db, config: Config) -> None:
+    limiter = request.app.state.login_limiter
+    caller = request.client.host if request.client else "unknown"
+    if wait := limiter.attempt(caller):
+        minutes = math.ceil(wait / 60)
+        raise HTTPException(
+            429,
+            f"Too many attempts. Try again in {minutes} minute{'' if minutes == 1 else 's'}",
+            headers={"Retry-After": str(wait)},
+        )
     state = get_auth(db)
     if (
         state.password_hash is None
@@ -73,6 +83,7 @@ def login(body: Credentials, request: Request, response: Response, db: Db, confi
         or body.username != state.username
     ):
         raise HTTPException(401, "Incorrect username or password")
+    limiter.forget(caller)
     _start_session(request, response, config, issue_session(state))
 
 

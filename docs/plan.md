@@ -13,15 +13,13 @@ Every Phase 1 acceptance criterion has a test:
 | An unavailable upstream creates no false results | `test_a_bad_upstream_changes_nothing` |
 | No upstream writes | `test_only_get_can_leave_the_process` |
 
-`make contract` checks the adapters against real Sonarr and Radarr containers. Not yet proven:
+`make browser` drives the main flows in Chrome. `make contract` checks the adapters against real Sonarr and Radarr containers. Not yet proven:
 large libraries, anime and daily series, and items without TVDB or TMDB IDs.
 
 ## Next
 
-1. Browser tests for the main flows. So far these were checked by hand.
-2. Login rate limiting.
-3. Links from an item to its page in Sonarr or Radarr. Needs a separate external URL setting.
-4. Library, Calendar and poster views.
+1. Links from an item to its page in Sonarr or Radarr. Needs a separate external URL setting.
+2. Library, Calendar and poster views.
 
 ## Phase 2: review and native actions
 

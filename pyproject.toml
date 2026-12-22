@@ -16,6 +16,9 @@ dependencies = [
 ]
 
 [dependency-groups]
+browser = [
+    "playwright>=1.66.1",
+]
 dev = ["pytest", "ruff"]
 
 [project.scripts]

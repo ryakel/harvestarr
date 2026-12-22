@@ -14,6 +14,7 @@ from . import __version__
 from .api import applications, auth, system, wanted
 from .api.deps import require_auth
 from .core.auth import get_auth
+from .core.ratelimit import AttemptLimiter
 from .core.settings import Settings, get_settings
 from .database.models import Application
 from .database.session import make_engine, make_sessions, migrate
@@ -73,6 +74,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url=None,
     )
     app.state.settings = settings
+    app.state.login_limiter = AttemptLimiter()
 
     api = APIRouter(prefix="/api/v1")
     api.include_router(auth.router)

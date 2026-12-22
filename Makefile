@@ -1,4 +1,4 @@
-.PHONY: setup build demo run test contract lint docker-demo clean-demo
+.PHONY: setup build demo run test browser contract lint docker-demo clean-demo
 
 setup: ## Install Python and Node dependencies
 	uv sync --locked
@@ -15,6 +15,9 @@ run: build ## Run against your own Sonarr and Radarr (config in ./config)
 
 test: ## Run backend tests
 	uv run pytest
+
+browser: build ## Test the interface in your installed Chrome
+	uv run --group browser pytest tests/browser
 
 contract: ## Test against real, disposable Sonarr and Radarr containers. Needs Docker
 	uv run pytest tests/contract
