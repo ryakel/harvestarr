@@ -23,9 +23,13 @@ large libraries, anime and daily series, and items without TVDB or TMDB IDs.
 
 ## Phase 2: review and native actions
 
-Searches in Sonarr and Radarr, approvals, snoozing, notifications, action history. Needs a
-decision first on how `ReadOnlyTransport` opens up; suggested: a separate client that can
-only send the specific commands an approved action needs, after rechecking the queue.
+Done: searches in Sonarr and Radarr, with a history (`docs/adr/0005`). Left:
+
+1. Interactive search through Prowlarr, handing the chosen release to Sonarr or Radarr
+   (`docs/adr/0006`)
+2. The same for Newznab and Torznab indexers directly
+3. Say whether a search found anything
+4. Adding an untracked movie to Radarr, snoozing, notifications
 
 ## Phase 3: streaming acquisition
 

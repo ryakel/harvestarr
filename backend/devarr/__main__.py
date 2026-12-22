@@ -103,7 +103,32 @@ def create(kind: str, api_key: str = "demo") -> FastAPI:
         total = len(items) + (5 if app.state.mode == "truncated-queue" else 0)
         return {"page": page, "pageSize": pageSize, "totalRecords": total, "records": records}
 
+    def item(rows: list, item_id: int) -> dict:
+        found = next((row for row in rows if row["id"] == item_id), None)
+        if found is None:
+            raise HTTPException(404)
+        return found
+
+    @app.post("/api/v3/command", status_code=201)
+    def command(body: dict) -> dict:
+        """Accept a search and pretend it found something at once."""
+        name, field, key = (
+            ("MoviesSearch", "movieIds", "movieId")
+            if kind == "radarr"
+            else ("EpisodeSearch", "episodeIds", "episodeId")
+        )
+        if body.get("name") != name:
+            raise HTTPException(400, "devarr only knows searches")
+        for item_id in body[field]:
+            next_id = max((entry["id"] for entry in library["queue"]), default=0) + 1
+            library["queue"].append({"id": next_id, key: item_id, "status": "downloading"})
+        return {"id": 1, "name": name, "status": "queued"}
+
     if kind == "radarr":
+
+        @app.get("/api/v3/movie/{movie_id}")
+        def movie(movie_id: int) -> dict:
+            return item(library["movies"], movie_id)
 
         @app.get("/api/v3/movie")
         def movies() -> list:
@@ -114,6 +139,10 @@ def create(kind: str, api_key: str = "demo") -> FastAPI:
             return rows("collections")
 
     else:
+
+        @app.get("/api/v3/episode/{episode_id}")
+        def episode(episode_id: int) -> dict:
+            return item([row for rows in library["episodes"].values() for row in rows], episode_id)
 
         @app.get("/api/v3/series")
         def series() -> list:

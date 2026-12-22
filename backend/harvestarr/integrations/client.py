@@ -3,7 +3,7 @@
 Two promises live here so nothing above has to remember them:
 
 * No request can change upstream state. ``ReadOnlyTransport`` refuses anything
-  but GET, whatever the caller does.
+  but GET, whatever the caller does. ``search.py`` has the one exception.
 * Anything short of a well-formed answer raises ``UpstreamError``. A caller
   never sees an empty list that really meant "the request failed".
 """
@@ -31,7 +31,9 @@ class ReadOnlyTransport(httpx.BaseTransport):
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         if request.method != "GET":
-            raise UpstreamError(f"Refused {request.method}: this version never writes upstream")
+            raise UpstreamError(
+                f"Refused {request.method} {request.url.path}: not a permitted action"
+            )
         return self._inner.handle_request(request)
 
     def close(self) -> None:
@@ -53,6 +55,8 @@ def validate_base_url(url: str) -> str:
 
 
 class ArrClient:
+    guard: type[ReadOnlyTransport] = ReadOnlyTransport
+
     def __init__(
         self,
         base_url: str,
@@ -70,7 +74,7 @@ class ArrClient:
             timeout=httpx.Timeout(60, connect=10),
             # A redirect here means a wrong URL base or a login page.
             follow_redirects=False,
-            transport=ReadOnlyTransport(transport or httpx.HTTPTransport()),
+            transport=self.guard(transport or httpx.HTTPTransport()),
         )
 
     def __enter__(self) -> "ArrClient":

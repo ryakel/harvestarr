@@ -73,10 +73,12 @@ def test_everything_needs_a_login(tmp_path):
             "system/event",
             "system/task",
             "health/discovery",
+            "history",
         ):
             assert client.get(f"/api/v1/{path}").status_code == 401, path
         assert client.post("/api/v1/command", json={"name": "DiscoveryScan"}).status_code == 401
         assert client.post("/api/v1/exclusion", json={}).status_code == 401
+        assert client.post("/api/v1/search", json={"findingIds": [1]}).status_code == 401
         for path in ("/ping", "/healthz", "/readyz"):
             assert client.get(path).status_code == 200
 
@@ -201,6 +203,24 @@ def test_outage_is_reported_and_results_survive(library):
     [check] = library.get("/api/v1/health").json()
     assert check["type"] == "error" and check["emptyLibraryHeld"]
     assert library.get("/readyz").status_code == 200  # the app itself is fine
+
+
+def test_searching_from_the_api(library):
+    path = "/api/v1/wanted/movie"
+
+    def glass():
+        records = library.get(path).json()["records"]
+        return next(r for r in records if r["title"] == "Glass Harbor")
+
+    assert glass()["canSearch"] is False  # off until allowed
+    body = {"kind": "radarr", "name": "Radarr", "baseUrl": library.radarr.url, "allowSearch": True}
+    assert library.put(f"/api/v1/application/{library.radarr_id}", json=body).status_code == 200
+    assert glass()["canSearch"] is True
+    [result] = library.post("/api/v1/search", json={"findingIds": [glass()["id"]]}).json()
+    assert result["status"] == "sent"
+    assert library.get("/api/v1/history").json() == [result]
+    too_many = {"findingIds": list(range(21))}
+    assert library.post("/api/v1/search", json=too_many).status_code == 422
 
 
 def test_api_keys_never_come_back(library):

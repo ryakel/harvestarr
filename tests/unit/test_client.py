@@ -14,7 +14,7 @@ def client(handler, **kwargs):
 def test_only_get_can_leave_the_process(method):
     sent = []
     arr = client(lambda request: sent.append(request) or httpx.Response(200, json={}))
-    with pytest.raises(UpstreamError, match="never writes"):
+    with pytest.raises(UpstreamError, match="not a permitted action"):
         arr._http.request(method, "api/v3/command")
     assert sent == []
 

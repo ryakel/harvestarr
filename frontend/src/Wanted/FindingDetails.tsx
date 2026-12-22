@@ -40,8 +40,7 @@ export function FindingDetails({ finding, onClose }: { finding: Finding; onClose
       <h3>What you can do</h3>
       <p>{nextStep(finding)}</p>
       <p className="muted">
-        Harvestarr only reads from {finding.applicationName} in this version. It will not add,
-        search for or download anything. Last checked {formatRelative(finding.lastSeenAt)}, first
+        Last checked {formatRelative(finding.lastSeenAt)}, first
         seen {formatRelative(finding.firstSeenAt)}.
       </p>
     </Modal>

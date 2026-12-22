@@ -2,6 +2,7 @@ import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faBars,
+  faClock,
   faExclamationTriangle,
   faGears,
   faLaptop,
@@ -41,6 +42,12 @@ function useSections(): Section[] {
         { title: 'Missing Episodes', to: '/wanted/episodes', badge: summary?.episodes },
         { title: 'Incomplete Collections', to: '/wanted/collections', badge: summary?.collections },
       ],
+    },
+    {
+      title: 'Activity',
+      icon: faClock,
+      prefix: '/activity',
+      children: [{ title: 'History', to: '/activity/history' }],
     },
     {
       title: 'Settings',

@@ -5,9 +5,9 @@ Harvestarr reads Sonarr and Radarr, works out what is missing, and explains it.
 
 ## Rules
 
-- **Never write upstream.** Phase 1 is read-only, enforced by `ReadOnlyTransport` in
-  `backend/harvestarr/integrations/client.py`. Don't loosen it without the owner's explicit
-  go-ahead for Phase 2.
+- **One permitted upstream write:** a search for one item, started by a user, through
+  `SearchClient` in `integrations/search.py`. Scans use `ArrClient`, which can only GET. Adding
+  any other write needs the owner's explicit go-ahead. See `docs/adr/0005-searching.md`.
 - **A failed read is never an empty library.** Read everything first; only then call
   `reconcile()`. Anything incomplete raises `UpstreamError` and leaves the findings alone.
 - **Don't default load-bearing fields.** If `hasFile` or `monitored` is absent, the scan must fail.
@@ -28,14 +28,14 @@ Harvestarr reads Sonarr and Radarr, works out what is missing, and explains it.
 
 For frontend work, run `make demo` and, in another terminal, `cd frontend && npm run dev`.
 
-After changing `database/models.py`, add a migration:
+After changing `database/models.py`, add a migration with the next number as `rev_id`:
 
     PYTHONPATH=backend uv run python -c "
     import tempfile, pathlib
     from alembic import command
     from harvestarr.database.session import make_engine, migrate, _config
     e = make_engine(pathlib.Path(tempfile.mkdtemp()) / 'x.db'); migrate(e)
-    command.revision(_config(e), message='describe it', autogenerate=True, rev_id='0002')"
+    command.revision(_config(e), message='describe it', autogenerate=True, rev_id='0003')"
 
 ## Map
 
@@ -44,6 +44,7 @@ After changing `database/models.py`, add a migration:
 | `backend/harvestarr/integrations/` | Upstream client and adapters. All *arr knowledge lives here |
 | `backend/harvestarr/discovery/types.py` | The contract between adapters and everything else |
 | `backend/harvestarr/discovery/scan.py`, `reconcile.py` | One scan, and how it updates findings |
+| `backend/harvestarr/actions.py` | Searches: recheck, record, send once |
 | `backend/harvestarr/scheduler/` | One background thread |
 | `backend/harvestarr/api/` | HTTP routes. `wanted.py` defines what each filter means |
 | `backend/devarr/` | Synthetic Sonarr and Radarr, with fault injection. Not shipped |

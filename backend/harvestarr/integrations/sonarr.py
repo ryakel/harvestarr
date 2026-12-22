@@ -97,6 +97,7 @@ def _finding(series: Series, episode: Episode, queue: QueueView, now: datetime) 
         season=episode.season_number,
         episode=episode.episode_number,
         release_date=episode.air_date_utc,
+        upstream_id=episode.id,
         reason="missingFile",
         explanation="Sonarr tracks this episode but has no file for it.",
         monitored=monitored,

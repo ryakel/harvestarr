@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Index, String, UniqueConstraint
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, String, UniqueConstraint, false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
 
@@ -44,6 +44,8 @@ class Application(Base):
     last_error: Mapped[str | None]
     # Set when a scan was refused because a populated library came back empty.
     empty_library_held: Mapped[bool] = mapped_column(default=False)
+    # Whether a user may start searches in it from Harvestarr.
+    allow_search: Mapped[bool] = mapped_column(default=False, server_default=false())
 
 
 class Finding(Base):
@@ -75,6 +77,7 @@ class Finding(Base):
     identity_confirmed: Mapped[bool]
     evidence: Mapped[list]
     external_ids: Mapped[dict]
+    upstream_id: Mapped[int | None]  # movie or episode id in the application, if it has one
     first_seen_at: Mapped[datetime]
     last_seen_at: Mapped[datetime]
     resolved_at: Mapped[datetime | None]
@@ -130,6 +133,24 @@ class ScanRun(Base):
     resolved: Mapped[int] = mapped_column(default=0)
     open_findings: Mapped[int] = mapped_column(default=0)
     message: Mapped[str | None]
+
+
+class Action(Base):
+    """Something a user asked for, and what came of it. Outlives the application."""
+
+    __tablename__ = "actions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int | None] = mapped_column(
+        ForeignKey("applications.id", ondelete="SET NULL"), index=True
+    )
+    application_name: Mapped[str]
+    finding_key: Mapped[str]
+    title: Mapped[str]
+    kind: Mapped[str] = mapped_column(String(16))  # search
+    status: Mapped[str] = mapped_column(String(16))  # sending | sent | refused | failed | unknown
+    message: Mapped[str | None]
+    requested_at: Mapped[datetime]
 
 
 class AuthState(Base):

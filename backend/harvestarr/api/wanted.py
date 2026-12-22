@@ -6,6 +6,7 @@ from pydantic import Field
 from sqlalchemy import Select, and_, case, exists, false, func, or_, select, true
 from sqlalchemy.orm import Session
 
+from ..actions import blocked
 from ..core.time import utcnow
 from ..database.models import Application, Exclusion, Finding, MediaGroup
 from .deps import ApiModel, Db
@@ -43,6 +44,7 @@ class FindingOut(ApiModel):
     first_seen_at: datetime
     last_seen_at: datetime
     excluded: bool
+    can_search: bool
 
 
 class Page[T](ApiModel):
@@ -128,6 +130,7 @@ def _open(kind: str) -> Select:
             Application.name.label("application_name"),
             Application.kind.label("application_kind"),
             _excluded.label("excluded"),
+            and_(Application.enabled, Application.allow_search).label("allow_search"),
         )
         .join(Application)
         .where(Finding.kind == kind, Finding.resolved_at.is_(None))
@@ -135,10 +138,14 @@ def _open(kind: str) -> Select:
 
 
 def _finding_out(row) -> FindingOut:
-    finding, name, kind, excluded = row
+    finding, name, kind, excluded, allow_search = row
     values = {column.name: getattr(finding, column.name) for column in Finding.__table__.columns}
     return FindingOut(
-        **values, application_name=name, application_kind=kind, excluded=bool(excluded)
+        **values,
+        application_name=name,
+        application_kind=kind,
+        excluded=bool(excluded),
+        can_search=bool(allow_search) and blocked(finding) is None,
     )
 
 

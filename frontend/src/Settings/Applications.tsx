@@ -16,7 +16,7 @@ export function Applications() {
   return (
     <PageContent title="Applications">
       <h2 className="section-title">Applications</h2>
-      <p className="muted">Harvestarr only reads from these. It never changes anything in them.</p>
+      <p className="muted">Harvestarr only reads from these, unless you allow searches for one.</p>
       {status?.demo && (
         <Alert tone="info">Demo mode uses two built-in synthetic applications, which can't be changed.</Alert>
       )}
@@ -37,6 +37,7 @@ export function Applications() {
               {!app.enabled && <Label>Disabled</Label>}
               {app.enabled && app.lastError && <Label tone="danger">Unavailable</Label>}
               {app.enabled && !app.lastError && app.lastSuccessAt && <Label tone="success">Connected</Label>}
+              {app.allowSearch && <Label tone="info">Searches Allowed</Label>}
               {app.version && <Label>{app.version}</Label>}
             </span>
             <span className="muted">Last read {formatRelative(app.lastSuccessAt)}</span>
@@ -69,8 +70,9 @@ function Editor({ application, onClose }: { application: Application | null; onC
           name: application.name,
           baseUrl: application.baseUrl,
           enabled: application.enabled,
+          allowSearch: application.allowSearch,
         }
-      : { kind: 'sonarr', name: 'Sonarr', baseUrl: '', enabled: true }
+      : { kind: 'sonarr', name: 'Sonarr', baseUrl: '', enabled: true, allowSearch: false }
   );
   const [confirming, setConfirming] = useState(false);
   const done = async () => {
@@ -192,6 +194,18 @@ function Editor({ application, onClose }: { application: Application | null; onC
           />
           Enabled
         </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={form.allowSearch}
+            onChange={(event) => set({ allowSearch: event.target.checked })}
+          />
+          Allow Searches
+        </label>
+        <small className="muted">
+          Adds a search button to missing items. {form.kind === 'sonarr' ? 'Sonarr' : 'Radarr'} then
+          downloads what it finds by its own rules. Harvestarr never searches by itself.
+        </small>
       </form>
       {test.data && <Alert tone="success">Connected to version {test.data.version}</Alert>}
       {problem && <Alert tone="danger">{problem.message}</Alert>}
