@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import AfterValidator, Field
+from pydantic import AfterValidator, Field, model_validator
 from sqlalchemy import select
 
 from ..database.models import Application, Source
@@ -26,6 +26,8 @@ class ApplicationOut(ApiModel):
     last_error: str | None
     empty_library_held: bool
     allow_search: bool
+    allow_import: bool
+    import_path: str | None
 
 
 class ApplicationIn(ApiModel):
@@ -36,6 +38,15 @@ class ApplicationIn(ApiModel):
     api_key: Annotated[str, Field(min_length=1, pattern=r"^[\x21-\x7e]+$")] | None = None
     enabled: bool = True
     allow_search: bool = False
+    allow_import: bool = False
+    import_path: Annotated[str, Field(max_length=500)] | None = None
+
+    @model_validator(mode="after")
+    def _sonarr_only(self):
+        if self.allow_import and self.kind != "sonarr":
+            raise ValueError("Only Sonarr can import videos")
+        self.import_path = (self.import_path or "").strip() or None
+        return self
 
 
 class TestIn(ApplicationIn):
@@ -101,6 +112,8 @@ def update(application_id: int, body: ApplicationIn, request: Request, db: Db) -
     application.base_url = body.base_url
     application.enabled = body.enabled
     application.allow_search = body.allow_search
+    application.allow_import = body.allow_import
+    application.import_path = body.import_path
     db.commit()
     request.app.state.scheduler.request([application.id])
     return ApplicationOut.model_validate(application)

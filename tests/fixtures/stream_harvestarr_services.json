@@ -1,0 +1,2049 @@
+{
+ "_about": "Recorded from Stream Harvestarr v1.11.0 (cbbdea8) by running its own functions. Don't edit by hand.",
+ "service": {
+  "title": "svc",
+  "url": "https://www.example.com/shows/",
+  "username": "u",
+  "password": "p",
+  "cookies_file": "c.txt",
+  "format": "best"
+ },
+ "merged": [
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com/shows/",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com/shows/",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com/shows/",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "channel/one",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com/shows/channel/one",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "channel/one",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com/shows/channel/one",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "channel/one",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com/shows/channel/one",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "/channel/one",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com/shows/channel/one",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "/channel/one",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com/shows/channel/one",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "/channel/one",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com/shows/channel/one",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "https://www.example.com/x",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com/x",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "https://www.example.com/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "https://www.example.com/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com/x",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "https://WWW.EXAMPLE.COM:443/x",
+   "own": {},
+   "result": {
+    "url": "https://WWW.EXAMPLE.COM:443/x",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "https://WWW.EXAMPLE.COM:443/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://WWW.EXAMPLE.COM:443/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "https://WWW.EXAMPLE.COM:443/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://WWW.EXAMPLE.COM:443/x",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "http://www.example.com/x",
+   "own": {},
+   "result": {
+    "url": "http://www.example.com/x",
+    "username": null,
+    "password": null,
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "http://www.example.com/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "http://www.example.com/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "http://www.example.com/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "http://www.example.com/x",
+    "username": null,
+    "password": null,
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "https://www.example.com:8443/x",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com:8443/x",
+    "username": null,
+    "password": null,
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "https://www.example.com:8443/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com:8443/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "https://www.example.com:8443/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com:8443/x",
+    "username": null,
+    "password": null,
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "https://example.com/x",
+   "own": {},
+   "result": {
+    "url": "https://example.com/x",
+    "username": null,
+    "password": null,
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "https://example.com/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://example.com/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "https://example.com/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://example.com/x",
+    "username": null,
+    "password": null,
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "https://other.example/x",
+   "own": {},
+   "result": {
+    "url": "https://other.example/x",
+    "username": null,
+    "password": null,
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "https://other.example/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://other.example/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "https://other.example/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://other.example/x",
+    "username": null,
+    "password": null,
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "//other.example/x",
+   "own": {},
+   "result": {
+    "url": "//other.example/x",
+    "username": null,
+    "password": null,
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "//other.example/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "//other.example/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "//other.example/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "//other.example/x",
+    "username": null,
+    "password": null,
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "?list=1",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com/shows/?list=1",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "?list=1",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com/shows/?list=1",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "?list=1",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com/shows/?list=1",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "channel/one?a=b",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com/shows/channel/one?a=b",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "channel/one?a=b",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com/shows/channel/one?a=b",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows/",
+   "url": "channel/one?a=b",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com/shows/channel/one?a=b",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com/shows",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com/shows",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com/shows",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "channel/one",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com/shows/channel/one",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "channel/one",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com/shows/channel/one",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "channel/one",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com/shows/channel/one",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "/channel/one",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com/shows/channel/one",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "/channel/one",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com/shows/channel/one",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "/channel/one",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com/shows/channel/one",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "https://www.example.com/x",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com/x",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "https://www.example.com/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "https://www.example.com/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com/x",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "https://WWW.EXAMPLE.COM:443/x",
+   "own": {},
+   "result": {
+    "url": "https://WWW.EXAMPLE.COM:443/x",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "https://WWW.EXAMPLE.COM:443/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://WWW.EXAMPLE.COM:443/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "https://WWW.EXAMPLE.COM:443/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://WWW.EXAMPLE.COM:443/x",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "http://www.example.com/x",
+   "own": {},
+   "result": {
+    "url": "http://www.example.com/x",
+    "username": null,
+    "password": null,
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "http://www.example.com/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "http://www.example.com/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "http://www.example.com/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "http://www.example.com/x",
+    "username": null,
+    "password": null,
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "https://www.example.com:8443/x",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com:8443/x",
+    "username": null,
+    "password": null,
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "https://www.example.com:8443/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com:8443/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "https://www.example.com:8443/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com:8443/x",
+    "username": null,
+    "password": null,
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "https://example.com/x",
+   "own": {},
+   "result": {
+    "url": "https://example.com/x",
+    "username": null,
+    "password": null,
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "https://example.com/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://example.com/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "https://example.com/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://example.com/x",
+    "username": null,
+    "password": null,
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "https://other.example/x",
+   "own": {},
+   "result": {
+    "url": "https://other.example/x",
+    "username": null,
+    "password": null,
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "https://other.example/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://other.example/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "https://other.example/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://other.example/x",
+    "username": null,
+    "password": null,
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "//other.example/x",
+   "own": {},
+   "result": {
+    "url": "//other.example/x",
+    "username": null,
+    "password": null,
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "//other.example/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "//other.example/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "//other.example/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "//other.example/x",
+    "username": null,
+    "password": null,
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "?list=1",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com/shows/?list=1",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "?list=1",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com/shows/?list=1",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "?list=1",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com/shows/?list=1",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "channel/one?a=b",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com/shows/channel/one?a=b",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "channel/one?a=b",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com/shows/channel/one?a=b",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/shows",
+   "url": "channel/one?a=b",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com/shows/channel/one?a=b",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com/",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com/",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com/",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "channel/one",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com/channel/one",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "channel/one",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com/channel/one",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "channel/one",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com/channel/one",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "/channel/one",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com/channel/one",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "/channel/one",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com/channel/one",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "/channel/one",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com/channel/one",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "https://www.example.com/x",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com/x",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "https://www.example.com/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "https://www.example.com/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com/x",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "https://WWW.EXAMPLE.COM:443/x",
+   "own": {},
+   "result": {
+    "url": "https://WWW.EXAMPLE.COM:443/x",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "https://WWW.EXAMPLE.COM:443/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://WWW.EXAMPLE.COM:443/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "https://WWW.EXAMPLE.COM:443/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://WWW.EXAMPLE.COM:443/x",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "http://www.example.com/x",
+   "own": {},
+   "result": {
+    "url": "http://www.example.com/x",
+    "username": null,
+    "password": null,
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "http://www.example.com/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "http://www.example.com/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "http://www.example.com/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "http://www.example.com/x",
+    "username": null,
+    "password": null,
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "https://www.example.com:8443/x",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com:8443/x",
+    "username": null,
+    "password": null,
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "https://www.example.com:8443/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com:8443/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "https://www.example.com:8443/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com:8443/x",
+    "username": null,
+    "password": null,
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "https://example.com/x",
+   "own": {},
+   "result": {
+    "url": "https://example.com/x",
+    "username": null,
+    "password": null,
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "https://example.com/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://example.com/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "https://example.com/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://example.com/x",
+    "username": null,
+    "password": null,
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "https://other.example/x",
+   "own": {},
+   "result": {
+    "url": "https://other.example/x",
+    "username": null,
+    "password": null,
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "https://other.example/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://other.example/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "https://other.example/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://other.example/x",
+    "username": null,
+    "password": null,
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "//other.example/x",
+   "own": {},
+   "result": {
+    "url": "//other.example/x",
+    "username": null,
+    "password": null,
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "//other.example/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "//other.example/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "//other.example/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "//other.example/x",
+    "username": null,
+    "password": null,
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "?list=1",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com/?list=1",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "?list=1",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com/?list=1",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "?list=1",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com/?list=1",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "channel/one?a=b",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com/channel/one?a=b",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "channel/one?a=b",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com/channel/one?a=b",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "https://www.example.com/",
+   "url": "channel/one?a=b",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com/channel/one?a=b",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "",
+   "own": {},
+   "result": {
+    "url": "",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "channel/one",
+   "own": {},
+   "result": {
+    "url": "/channel/one",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "channel/one",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "/channel/one",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "channel/one",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "/channel/one",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "/channel/one",
+   "own": {},
+   "result": {
+    "url": "/channel/one",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "/channel/one",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "/channel/one",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "/channel/one",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "/channel/one",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "https://www.example.com/x",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com/x",
+    "username": null,
+    "password": null,
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "https://www.example.com/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "https://www.example.com/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com/x",
+    "username": null,
+    "password": null,
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "https://WWW.EXAMPLE.COM:443/x",
+   "own": {},
+   "result": {
+    "url": "https://WWW.EXAMPLE.COM:443/x",
+    "username": null,
+    "password": null,
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "https://WWW.EXAMPLE.COM:443/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://WWW.EXAMPLE.COM:443/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "https://WWW.EXAMPLE.COM:443/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://WWW.EXAMPLE.COM:443/x",
+    "username": null,
+    "password": null,
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "http://www.example.com/x",
+   "own": {},
+   "result": {
+    "url": "http://www.example.com/x",
+    "username": null,
+    "password": null,
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "http://www.example.com/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "http://www.example.com/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "http://www.example.com/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "http://www.example.com/x",
+    "username": null,
+    "password": null,
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "https://www.example.com:8443/x",
+   "own": {},
+   "result": {
+    "url": "https://www.example.com:8443/x",
+    "username": null,
+    "password": null,
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "https://www.example.com:8443/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://www.example.com:8443/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "https://www.example.com:8443/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://www.example.com:8443/x",
+    "username": null,
+    "password": null,
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "https://example.com/x",
+   "own": {},
+   "result": {
+    "url": "https://example.com/x",
+    "username": null,
+    "password": null,
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "https://example.com/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://example.com/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "https://example.com/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://example.com/x",
+    "username": null,
+    "password": null,
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "https://other.example/x",
+   "own": {},
+   "result": {
+    "url": "https://other.example/x",
+    "username": null,
+    "password": null,
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "https://other.example/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "https://other.example/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "https://other.example/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "https://other.example/x",
+    "username": null,
+    "password": null,
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "//other.example/x",
+   "own": {},
+   "result": {
+    "url": "//other.example/x",
+    "username": null,
+    "password": null,
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "//other.example/x",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "//other.example/x",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": null,
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "//other.example/x",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "//other.example/x",
+    "username": null,
+    "password": null,
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "?list=1",
+   "own": {},
+   "result": {
+    "url": "/?list=1",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "?list=1",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "/?list=1",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "?list=1",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "/?list=1",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "channel/one?a=b",
+   "own": {},
+   "result": {
+    "url": "/channel/one?a=b",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "channel/one?a=b",
+   "own": {
+    "username": "mine",
+    "password": "own"
+   },
+   "result": {
+    "url": "/channel/one?a=b",
+    "username": "mine",
+    "password": "own",
+    "cookies_file": "c.txt",
+    "format": "best"
+   }
+  },
+  {
+   "service_url": "",
+   "url": "channel/one?a=b",
+   "own": {
+    "cookies_file": "own.txt",
+    "format": "worst"
+   },
+   "result": {
+    "url": "/channel/one?a=b",
+    "username": "u",
+    "password": "p",
+    "cookies_file": "own.txt",
+    "format": "worst"
+   }
+  }
+ ],
+ "offset_minutes": [
+  [
+   {},
+   0.0
+  ],
+  [
+   {
+    "days": 2,
+    "hours": 3
+   },
+   3060.0
+  ],
+  [
+   {
+    "weeks": 1,
+    "minutes": 30
+   },
+   10110.0
+  ]
+ ]
+}

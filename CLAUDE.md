@@ -5,13 +5,21 @@ Harvestarr reads Sonarr and Radarr, works out what is missing, and explains it.
 
 ## Rules
 
-- **Two permitted upstream writes,** each started by a user, through `SearchClient` in
-  `integrations/search.py`: search for one item, and hand over one release the user picked. Scans use `ArrClient`, which can only GET. Adding
-  any other write needs the owner's explicit go-ahead. See ADRs 5 and 6 in `docs/adr`.
+- **Three permitted upstream writes,** through `SearchClient` in
+  `integrations/search.py`: search for one item, hand over one release the user picked, and have
+  Sonarr import one video. A user starts each one, except for series with a stream that they set to
+  automatic: imports, and searches if they turned those on too. Scans use `ArrClient`, which can only GET. Adding any
+  other write needs the owner's explicit go-ahead. See ADRs 5 to 8 in `docs/adr`.
 - **A failed read is never an empty library.** Read everything first; only then call
   `reconcile()`. Anything incomplete raises `UpstreamError` and leaves the findings alone.
 - **Don't default load-bearing fields.** If `hasFile` or `monitored` is absent, the scan must fail.
 - **Release links can contain API keys.** Never log, store or return one. Use the offer id.
+- **Harvestarr chooses the source, not the release.** Ranking, download clients, upgrades and naming
+  belong to Sonarr and Radarr. See ADR 8 before adding anything they already do.
+- **Streaming rules are a port.** `streaming/matching.py` must agree with the recorded decisions in
+  `tests/fixtures`. Don't improve it by accident.
+- **Only allowed sites.** Every address goes through `check_url`, and yt-dlp's generic extractor
+  stays off. Never add a way around DRM.
 - **Use only synthetic data** in code, tests, docs and issues. No real library contents,
   hostnames, domains or keys. This repository is meant to be public.
 - **Never connect to the owner's production** Sonarr, Radarr, Silo or Stream Harvestarr. Use `devarr`.
@@ -36,7 +44,7 @@ After changing `database/models.py`, add a migration with the next number as `re
     from alembic import command
     from harvestarr.database.session import make_engine, migrate, _config
     e = make_engine(pathlib.Path(tempfile.mkdtemp()) / 'x.db'); migrate(e)
-    command.revision(_config(e), message='describe it', autogenerate=True, rev_id='0004')"
+    command.revision(_config(e), message='describe it', autogenerate=True, rev_id='0005')"
 
 ## Map
 
@@ -47,6 +55,7 @@ After changing `database/models.py`, add a migration with the next number as `re
 | `backend/harvestarr/discovery/scan.py`, `reconcile.py` | One scan, and how it updates findings |
 | `backend/harvestarr/actions.py` | Searches and grabs: recheck, record, send once |
 | `backend/harvestarr/releases.py` | Interactive search across sources |
+| `backend/harvestarr/streaming/` | Matching, yt-dlp, and the download worker |
 | `backend/harvestarr/scheduler/` | One background thread |
 | `backend/harvestarr/api/` | HTTP routes. `wanted.py` defines what each filter means |
 | `backend/devarr/` | Synthetic Sonarr, Radarr and Prowlarr, with fault injection. Not shipped |
@@ -56,6 +65,8 @@ After changing `database/models.py`, add a migration with the next number as `re
 
 Learned from the Sonarr and Radarr source and from running them. Details in `docs/adr/0002-upstream-contracts.md`.
 
+- Sonarr's `ManualImport` command checks nothing and replaces existing files. Ask
+  `GET manualimport` first.
 - Radarr's `isAvailable` doesn't mean released. Use `status`.
 - Radarr's `missingMovies` counts movies not in the library, not movies without files.
 - The queue drops items whose download client is unreachable, with a 200. Health takes over

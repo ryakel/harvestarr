@@ -16,7 +16,7 @@ export function Applications() {
   return (
     <PageContent title="Applications">
       <h2 className="section-title">Applications</h2>
-      <p className="muted">Harvestarr only reads from these, unless you allow searches for one.</p>
+      <p className="muted">Harvestarr only reads from these, unless you allow more for one.</p>
       {status?.demo && (
         <Alert tone="info">Demo mode uses two built-in synthetic applications, which can't be changed.</Alert>
       )}
@@ -38,6 +38,7 @@ export function Applications() {
               {app.enabled && app.lastError && <Label tone="danger">Unavailable</Label>}
               {app.enabled && !app.lastError && app.lastSuccessAt && <Label tone="success">Connected</Label>}
               {app.allowSearch && <Label tone="info">Searches Allowed</Label>}
+              {app.allowImport && <Label tone="info">Imports Allowed</Label>}
               {app.version && <Label>{app.version}</Label>}
             </span>
             <span className="muted">Last read {formatRelative(app.lastSuccessAt)}</span>
@@ -71,9 +72,20 @@ function Editor({ application, onClose }: { application: Application | null; onC
           baseUrl: application.baseUrl,
           enabled: application.enabled,
           allowSearch: application.allowSearch,
+          allowImport: application.allowImport,
+          importPath: application.importPath,
         }
-      : { kind: 'sonarr', name: 'Sonarr', baseUrl: '', enabled: true, allowSearch: false }
+      : {
+          kind: 'sonarr',
+          name: 'Sonarr',
+          baseUrl: '',
+          enabled: true,
+          allowSearch: false,
+          allowImport: false,
+          importPath: null,
+        }
   );
+  const { data: status } = useStatus();
   const [confirming, setConfirming] = useState(false);
   const done = async () => {
     await client.invalidateQueries();
@@ -151,7 +163,7 @@ function Editor({ application, onClose }: { application: Application | null; onC
               onChange={(event) => {
                 const kind = event.target.value as 'sonarr' | 'radarr';
                 const untouched = form.name === 'Sonarr' || form.name === 'Radarr';
-                set({ kind, name: untouched ? (kind === 'sonarr' ? 'Sonarr' : 'Radarr') : form.name });
+                set({ kind, allowImport: false, name: untouched ? (kind === 'sonarr' ? 'Sonarr' : 'Radarr') : form.name });
               }}
             >
               <option value="sonarr">Sonarr</option>
@@ -204,9 +216,41 @@ function Editor({ application, onClose }: { application: Application | null; onC
         </label>
         <small className="muted">
           Adds a search button to missing items. {form.kind === 'sonarr' ? 'Sonarr' : 'Radarr'} then
-          downloads what it finds, or a release you pick, by its own rules. Harvestarr never
-          does this by itself.
+          downloads what it finds, or a release you pick, by its own rules. Harvestarr only
+          does this by itself if you turn that on under Settings &gt; Sources.
         </small>
+        {form.kind === 'sonarr' && (
+          <>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={form.allowImport}
+                onChange={(event) => set({ allowImport: event.target.checked })}
+              />
+              Allow Imports
+            </label>
+            <small className="muted">
+              Lets you download a missing episode from its stream. Harvestarr checks the video and
+              Sonarr copies it into the library. A file you already have is never replaced.
+            </small>
+            {form.allowImport && !status?.stagingDirectory && (
+              <Alert tone="warning">
+                Downloads also need a staging folder. Set it under Settings &gt; General.
+              </Alert>
+            )}
+            {form.allowImport && (
+              <label className="field">
+                <span>Staging Folder in Sonarr</span>
+                <input
+                  placeholder={status?.stagingDirectory ?? '/staging'}
+                  value={form.importPath ?? ''}
+                  onChange={(event) => set({ importPath: event.target.value || null })}
+                />
+                <small>Only if Sonarr sees the same folder at another path</small>
+              </label>
+            )}
+          </>
+        )}
       </form>
       {test.data && <Alert tone="success">Connected to version {test.data.version}</Alert>}
       {problem && <Alert tone="danger">{problem.message}</Alert>}

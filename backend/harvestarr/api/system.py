@@ -2,13 +2,13 @@ from datetime import datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import __version__
 from ..core.auth import get_auth
 from ..core.time import utcnow
-from ..database.models import Application, ScanRun
+from ..database.models import Application, Download, ScanRun, Stream
 from ..database.session import is_current
 from .deps import ApiModel, Config, Db
 
@@ -33,6 +33,10 @@ def ready(request: Request, response: Response) -> dict[str, str]:
         problems.append("database is unavailable")
     if not state.scheduler.alive:
         problems.append("scheduler is not running")
+    if not state.downloader.alive:
+        problems.append("downloads are not running")
+    if not state.automatic.alive:
+        problems.append("automatic downloads are not running")
     if problems:
         response.status_code = 503
         return {"status": "; ".join(problems)}
@@ -45,6 +49,8 @@ class StatusOut(ApiModel):
     demo: bool
     url_base: str
     config_directory: str
+    staging_directory: str | None
+    import_series: list[str]  # empty means no limit
 
 
 class HealthOut(ApiModel):
@@ -101,6 +107,8 @@ def status(config: Config) -> StatusOut:
         demo=config.demo,
         url_base=config.url_base,
         config_directory=str(config.config_dir),
+        staging_directory=str(config.staging_dir) if config.staging_dir else None,
+        import_series=sorted(config.import_series_set),
     )
 
 
@@ -147,6 +155,35 @@ def health(request: Request, db: Db) -> list[HealthOut]:
                     application_id=app.id,
                 )
             )
+    return checks + _stream_health(request, db)
+
+
+def _stream_health(request: Request, db: Db) -> list[HealthOut]:
+    checks = []
+    if seconds := request.app.state.site.paused_for():
+        checks.append(
+            HealthOut(
+                source="Streams",
+                type="notice",
+                message=f"A site asked to slow down. Downloads go on in {int(seconds // 60) + 1} "
+                "minutes",
+            )
+        )
+    failing = select(Stream).where(Stream.enabled, Stream.automatic, Stream.last_error.is_not(None))
+    checks += [
+        HealthOut(
+            source="Streams", type="warning", message=f"{stream.series_title}: {stream.last_error}"
+        )
+        for stream in db.scalars(failing.order_by(Stream.series_title, Stream.id))
+    ]
+    if kept := db.scalar(select(func.count()).select_from(Download).where(Download.kept)):
+        checks.append(
+            HealthOut(
+                source="Streams",
+                type="warning",
+                message=f"{kept} downloaded videos were not imported. See Activity > Queue",
+            )
+        )
     return checks
 
 

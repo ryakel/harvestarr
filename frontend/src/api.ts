@@ -36,6 +36,8 @@ export interface Finding {
   lastSeenAt: string;
   excluded: boolean;
   canSearch: boolean;
+  canStream: boolean;
+  downloading: boolean;
 }
 
 export interface Page<T> {
@@ -65,6 +67,8 @@ export interface Application {
   enabled: boolean;
   version: string | null;
   allowSearch: boolean;
+  allowImport: boolean;
+  importPath: string | null;
   lastSuccessAt: string | null;
   lastError: string | null;
 }
@@ -77,6 +81,8 @@ export interface ApplicationInput {
   apiKey?: string;
   enabled: boolean;
   allowSearch: boolean;
+  allowImport: boolean;
+  importPath: string | null;
 }
 
 export interface Health {
@@ -115,7 +121,8 @@ export interface Action {
   id: number;
   applicationName: string;
   title: string;
-  kind: 'search' | 'grab';
+  kind: 'search' | 'grab' | 'import';
+  automatic: boolean;
   releaseTitle: string | null;
   status: 'sending' | 'sent' | 'refused' | 'failed' | 'unknown';
   message: string | null;
@@ -127,6 +134,8 @@ export interface SystemStatus {
   demo: boolean;
   urlBase: string;
   configDirectory: string;
+  stagingDirectory: string | null;
+  importSeries: string[];
 }
 
 export interface Session {
@@ -233,15 +242,24 @@ export const useTasks = () =>
     refetchInterval: (query) => (query.state.data?.some((task) => task.running) ? 1000 : 15_000),
   });
 
-/** Refresh every page once a scan finishes, whoever started it. */
+/** Refresh every page once a scan or download finishes, whoever started it. */
 export function useRefreshAfterScans() {
   const client = useQueryClient();
   const { data } = useTasks();
-  const stamp = data?.map((task) => `${task.applicationId}:${task.lastExecution}`).join();
+  const { data: downloads } = useDownloads();
+  // Downloads count too, because an item shows whether it is being downloaded.
+  const stamp =
+    data &&
+    downloads &&
+    [
+      ...data.map((task) => `${task.applicationId}:${task.lastExecution}`),
+      ...downloads.map((download) => `${download.id}:${isActive(download)}`),
+    ].join();
   const previous = useRef(stamp);
   useEffect(() => {
     if (previous.current !== undefined && stamp !== previous.current) {
-      void client.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'tasks' && query.queryKey[0] !== 'releases' });
+      void client.invalidateQueries({ predicate: ({ queryKey: [key] }) => !['tasks', 'downloads', 'releases'].includes(String(key)),
+      });
     }
     previous.current = stamp;
   }, [client, stamp]);
@@ -290,19 +308,24 @@ export interface Release {
   quality: string | null;
 }
 
-export const useReleases = (findingId: number) =>
+// Every request bothers other people's servers, so never repeat one unasked.
+const ASK_ONCE = {
+  retry: false,
+  staleTime: Infinity,
+  gcTime: 0,
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
+} as const;
+
+export const useReleases = (findingId: number, enabled: boolean) =>
   useQuery({
+    ...ASK_ONCE,
     queryKey: ['releases', findingId],
     queryFn: () =>
       get<{ releases: Release[]; unrelated: number; problems: string[] }>(
         `release?findingId=${findingId}`
       ),
-    // Every request queries all indexers, so never repeat one unasked.
-    retry: false,
-    staleTime: Infinity,
-    gcTime: 0,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
+    enabled,
   });
 
 export function useGrab() {
@@ -310,6 +333,208 @@ export function useGrab() {
   return useMutation({
     mutationFn: (releaseId: string) => request<Action>('POST', 'release', { releaseId }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['history'] }),
+  });
+}
+
+export interface StreamSettings {
+  channelSearch: boolean;
+  sonarrMatch: string | null;
+  sonarrReplace: string;
+  siteMatch: string | null;
+  siteReplace: string;
+  require: string | null;
+  strictParts: boolean;
+  format: string | null;
+  subtitles: string[];
+  autoSubtitles: boolean;
+  cookiesFile: string | null;
+  username: string | null;
+  password: string | null;
+  oldestFirst: boolean;
+  offsetMinutes: number;
+}
+
+export type SettingsGroup =
+  | 'login'
+  | 'cookies'
+  | 'format'
+  | 'order'
+  | 'offset'
+  | 'subtitles'
+  | 'matching'
+  | 'parts'
+  | 'search';
+
+export type Preference = 'streams' | 'indexers';
+
+export interface StreamInput extends StreamSettings {
+  applicationId: number;
+  seriesKey: string;
+  serviceId: number | null;
+  inherit: SettingsGroup[];
+  url: string;
+  enabled: boolean;
+  automatic: boolean;
+  prefer: Preference | null;
+}
+
+export interface Stream extends StreamInput {
+  id: number;
+  applicationName: string;
+  seriesTitle: string;
+  fullUrl: string;
+  hasPassword: boolean;
+  checkedAt: string | null;
+  lastError: string | null;
+}
+
+export interface ServiceInput extends StreamSettings {
+  title: string;
+  url: string | null;
+}
+
+export interface Service extends ServiceInput {
+  id: number;
+  hasPassword: boolean;
+}
+
+export interface StreamOptions {
+  defaultFormat: string;
+  container: string;
+  sleepRequests: number;
+  downloadDelay: number;
+  rateLimitSleep: number;
+  exponentialBackoff: boolean;
+  backoffMultiplier: number;
+  backoffMax: number;
+  prefer: Preference;
+  headStartHours: number;
+  autoSearch: boolean;
+}
+
+export interface GeneralSettings {
+  scanIntervalMinutes: number;
+  logLevel: string;
+  stagingDir: string | null;
+  streamDomains: string[];
+  locked: string[];
+}
+
+export interface CookiesFile {
+  name: string;
+  changedAt: string;
+}
+
+export interface ImportReport {
+  changes: string[];
+  unchanged: string[];
+  skipped: string[];
+  notes: string[];
+  again: boolean;
+}
+
+export const useGeneralSettings = () =>
+  useQuery({
+    queryKey: ['general'],
+    queryFn: () => get<GeneralSettings>('system/settings'),
+  });
+
+export const useCookies = () =>
+  useQuery({
+    queryKey: ['streams', 'cookies'],
+    queryFn: () => get<CookiesFile[]>('stream/cookies'),
+  });
+
+export const useServices = () =>
+  useQuery({
+    queryKey: ['streams', 'services'],
+    queryFn: () => get<Service[]>('stream/service'),
+  });
+
+export const useStreamOptions = () =>
+  useQuery({
+    queryKey: ['streams', 'options'],
+    queryFn: () => get<StreamOptions>('stream/options'),
+  });
+
+export interface Series {
+  applicationId: number;
+  applicationName: string;
+  key: string;
+  title: string;
+}
+
+export interface StreamTest {
+  videos: number;
+  examples: string[];
+  episodes: { season: number; episode: number; title: string; videos: string[] }[];
+}
+
+export const useStreams = () =>
+  useQuery({ queryKey: ['streams'], queryFn: () => get<Stream[]>('stream') });
+
+export const useSeries = () =>
+  useQuery({ queryKey: ['streams', 'series'], queryFn: () => get<Series[]>('stream/series') });
+
+export interface Video {
+  id: string;
+  title: string;
+  url: string;
+  duration: number | null;
+}
+
+export const useVideos = (findingId: number, enabled: boolean) =>
+  useQuery({
+    ...ASK_ONCE,
+    queryKey: ['releases', 'videos', findingId],
+    queryFn: () =>
+      get<{ videos: Video[]; checked: number; problem: string | null }>(
+        `video?findingId=${findingId}`
+      ),
+    enabled,
+  });
+
+export interface Download {
+  id: number;
+  applicationName: string;
+  title: string;
+  videoTitle: string;
+  url: string;
+  status:
+    | 'queued'
+    | 'downloading'
+    | 'importing'
+    | 'imported'
+    | 'failed'
+    | 'cancelled'
+    | 'interrupted'
+    | 'unknown';
+  progress: number | null;
+  message: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+  automatic: boolean;
+  kept: boolean;
+}
+
+export const isActive = (download: Download) =>
+  ['queued', 'downloading', 'importing'].includes(download.status);
+
+export const useDownloads = () =>
+  useQuery({
+    queryKey: ['downloads'],
+    queryFn: () => get<Download[]>('download'),
+    refetchInterval: (query) => (query.state.data?.some(isActive) ? 1000 : 15_000),
+  });
+
+export function useDownloadVideo() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (videoId: string) => request<Download>('POST', 'video', { videoId }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['downloads'] });
+      void client.invalidateQueries({ queryKey: ['wanted'] });
+    },
   });
 }
 

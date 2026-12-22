@@ -12,19 +12,48 @@ from sqlalchemy import select
 
 from . import __version__
 from .actions import Searcher
-from .api import actions, applications, auth, releases, sources, system, wanted
+from .api import (
+    actions,
+    applications,
+    auth,
+    cookies,
+    downloads,
+    general,
+    legacy,
+    releases,
+    sources,
+    stream_settings,
+    streams,
+    system,
+    videos,
+    wanted,
+)
 from .api.deps import require_auth
 from .core.auth import get_auth
 from .core.ratelimit import AttemptLimiter
 from .core.settings import Settings, get_settings
-from .database.models import Application, Source
+from .database.models import Application, Source, Stream
 from .database.session import make_engine, make_sessions, migrate
 from .discovery.scan import Scanner
 from .releases import Offers
 from .scheduler import Scheduler
+from .streaming.automatic import Automatic
+from .streaming.demo import DemoSite
+from .streaming.downloads import Downloader
+from .streaming.site import YtDlp
+from .streaming.videos import Videos
 
 logger = logging.getLogger(__name__)
 DEFAULT_STATIC = Path(__file__).parents[2] / "frontend" / "dist"
+
+
+def _yt_dlp(settings: Settings, sessions) -> YtDlp:
+    return YtDlp(
+        settings.stream_domain_list,
+        settings.config_dir / "cookies",
+        settings.config_dir / "cache",
+        site_options=lambda: stream_settings.site_options(sessions),
+    )
 
 
 def _seed_demo(sessions, settings: Settings) -> None:
@@ -41,6 +70,9 @@ def _seed_demo(sessions, settings: Settings) -> None:
                 session.add(row)
             row.base_url = url
             row.allow_search = True
+            row.allow_import = kind == "sonarr" and settings.staging_dir is not None
+            if row.allow_import:
+                _seed_demo_stream(session, row)
         source = session.scalar(select(Source))
         if source is None:
             source = Source(kind="prowlarr", name="Prowlarr (demo)", api_key="demo", base_url="")
@@ -48,7 +80,21 @@ def _seed_demo(sessions, settings: Settings) -> None:
         source.base_url = settings.demo_prowlarr_url
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def _seed_demo_stream(session, sonarr: Application) -> None:
+    session.flush()
+    if session.scalar(select(Stream)) is None:
+        session.add(
+            Stream(
+                application_id=sonarr.id,
+                series_key="tvdb-series:400001",
+                series_title="Harbor Lights",
+                url="https://www.youtube.com/@harborlights-demo",
+                require="Harbor Lights",
+            )
+        )
+
+
+def create_app(settings: Settings | None = None, site=None) -> FastAPI:
     settings = settings or get_settings()
 
     @asynccontextmanager
@@ -63,15 +109,42 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             _seed_demo(sessions, settings)
         scanner = Scanner(sessions)
         scanner.recover_interrupted()
-        searcher = Searcher(sessions)
+        searcher = Searcher(sessions, import_series=settings.import_series_set)
         searcher.recover_interrupted()
         scheduler = Scheduler(sessions, scanner, timedelta(minutes=settings.scan_interval_minutes))
         app.state.engine = engine
         app.state.sessions = sessions
         app.state.scheduler = scheduler
         app.state.searcher = searcher
+        streaming = site or (DemoSite() if settings.demo else _yt_dlp(settings, sessions))
+        app.state.videos = Videos(streaming)
+        downloader = Downloader(
+            sessions,
+            searcher,
+            streaming,
+            settings.staging_dir,
+            imported=lambda application_id: scheduler.request([application_id], trigger="import"),
+            lock_file=settings.lock_file,
+        )
+        downloader.recover_interrupted()
+        app.state.downloader = downloader
+        automatic = Automatic(sessions, app.state.videos, downloader)
+        app.state.automatic = automatic
+        app.state.site = streaming
+
+        def scanned(application_id: int, trigger: str) -> None:
+            # An import only confirms what we did. Checking after each would repeat the searches.
+            if trigger != "import":
+                automatic.request(application_id)
+
+        scanner.scanned = scanned
+        general.apply(app)
         scheduler.start()
+        downloader.run()
+        automatic.run()
         yield
+        automatic.stop()
+        downloader.stop()
         scheduler.stop()
         engine.dispose()
 
@@ -84,9 +157,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
         openapi_url=None,
     )
-    app.state.settings = settings
+    app.state.environment = settings
+    app.state.settings = settings  # with what the interface changed, see api/general.py
     app.state.login_limiter = AttemptLimiter()
     app.state.offers = Offers()
+    app.state.video_offers = Offers()
 
     api = APIRouter(prefix="/api/v1")
     api.include_router(auth.router)
@@ -96,6 +171,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     protected.include_router(actions.router)
     protected.include_router(sources.router)
     protected.include_router(releases.router)
+    protected.include_router(general.router)
+    protected.include_router(legacy.router)
+    protected.include_router(cookies.router)
+    protected.include_router(stream_settings.router)
+    protected.include_router(streams.router)
+    protected.include_router(videos.router)
+    protected.include_router(downloads.router)
     protected.include_router(system.router)
     api.include_router(protected)
 

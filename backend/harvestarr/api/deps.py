@@ -45,4 +45,4 @@ def require_auth(request: Request, db: Db, config: Config) -> None:
 
 def not_in_demo(config: Config) -> None:
     if config.demo:
-        raise HTTPException(403, "Applications are fixed in demo mode")
+        raise HTTPException(403, "Settings are fixed in demo mode")

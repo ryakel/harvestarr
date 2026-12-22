@@ -40,6 +40,7 @@ class Episode(ArrModel):
     air_date_utc: UtcDate | None = None
     runtime: int = 0
     absolute_episode_number: int | None = None
+    episode_file_id: int = 0
 
     @property
     def number(self) -> str:

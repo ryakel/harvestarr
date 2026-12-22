@@ -6,9 +6,10 @@ from pydantic import Field
 from sqlalchemy import Select, and_, case, exists, false, func, or_, select, true
 from sqlalchemy.orm import Session
 
-from ..actions import blocked
+from ..actions import ACTIVE_DOWNLOAD, blocked
+from ..actions import excluded as excluded_now
 from ..core.time import utcnow
-from ..database.models import Application, Exclusion, Finding, MediaGroup
+from ..database.models import Application, Download, Exclusion, Finding, MediaGroup, Stream
 from .deps import ApiModel, Db
 
 router = APIRouter(tags=["wanted"])
@@ -45,6 +46,8 @@ class FindingOut(ApiModel):
     last_seen_at: datetime
     excluded: bool
     can_search: bool
+    can_stream: bool
+    downloading: bool  # by Harvestarr itself
 
 
 class Page[T](ApiModel):
@@ -76,17 +79,14 @@ class SummaryOut(ApiModel):
     collections: int
 
 
-_group_excluded = exists().where(
-    Exclusion.application_id == Finding.application_id,
-    Exclusion.scope == "group",
-    Exclusion.key == Finding.group_key,
+_downloading = exists().where(
+    Download.finding_id == Finding.id, Download.status.in_(ACTIVE_DOWNLOAD)
 )
-_item_excluded = exists().where(
-    Exclusion.application_id == Finding.application_id,
-    Exclusion.scope == "item",
-    Exclusion.key == Finding.key,
+_has_stream = exists().where(
+    Stream.application_id == Finding.application_id,
+    Stream.series_key == Finding.group_key,
+    Stream.enabled,
 )
-_excluded = or_(_item_excluded, _group_excluded)
 _collection_excluded = exists().where(
     Exclusion.application_id == MediaGroup.application_id,
     Exclusion.scope == "group",
@@ -107,18 +107,18 @@ Filter = Literal["wanted", "monitored", "unmonitored", "upcoming", "attention", 
 # What the user can act on: they want it and it is out.
 _wanted = and_(Finding.monitored, Finding.availability == "available")
 FILTERS = {
-    "wanted": and_(~_excluded, _wanted),
-    "monitored": and_(~_excluded, Finding.monitored),
-    "unmonitored": and_(~_excluded, ~Finding.monitored),
-    "upcoming": and_(~_excluded, Finding.availability != "available"),
+    "wanted": and_(~excluded_now, _wanted),
+    "monitored": and_(~excluded_now, Finding.monitored),
+    "unmonitored": and_(~excluded_now, ~Finding.monitored),
+    "upcoming": and_(~excluded_now, Finding.availability != "available"),
     "attention": and_(
-        ~_excluded,
+        ~excluded_now,
         or_(
             Finding.acquisition.in_(("importFailed", "downloadFailed", "unknown")),
             ~Finding.identity_confirmed,
         ),
     ),
-    "excluded": _excluded,
+    "excluded": excluded_now,
     "all": true(),
 }
 
@@ -129,8 +129,10 @@ def _open(kind: str) -> Select:
             Finding,
             Application.name.label("application_name"),
             Application.kind.label("application_kind"),
-            _excluded.label("excluded"),
+            excluded_now.label("excluded"),
             and_(Application.enabled, Application.allow_search).label("allow_search"),
+            and_(Application.enabled, Application.allow_import, _has_stream).label("allow_stream"),
+            _downloading.label("downloading"),
         )
         .join(Application)
         .where(Finding.kind == kind, Finding.resolved_at.is_(None))
@@ -138,14 +140,17 @@ def _open(kind: str) -> Select:
 
 
 def _finding_out(row) -> FindingOut:
-    finding, name, kind, excluded, allow_search = row
+    finding, name, kind, excluded, allow_search, allow_stream, downloading = row
+    free = blocked(finding) is None and not downloading
     values = {column.name: getattr(finding, column.name) for column in Finding.__table__.columns}
     return FindingOut(
         **values,
         application_name=name,
         application_kind=kind,
         excluded=bool(excluded),
-        can_search=bool(allow_search) and blocked(finding) is None,
+        can_search=bool(allow_search) and free,
+        can_stream=bool(allow_stream) and free,
+        downloading=bool(downloading),
     )
 
 

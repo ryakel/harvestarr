@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from playwright.sync_api import expect
 
@@ -160,6 +162,7 @@ def test_searching_is_opt_in(page, library):
     expect(page.get_by_role("button", name="Search for Saltmarsh Rising")).to_have_count(0)
 
     page.get_by_role("link", name="Activity").click()
+    page.get_by_role("link", name="History").click()
     expect(page.get_by_role("row").filter(has_text="Glass Harbor (2024)")).to_have_count(2)
 
 
@@ -192,3 +195,169 @@ def test_interactive_search(page, library, upstream):
     expect(dialog.get_by_text("Accepted for download")).to_be_visible()
     expect(grab).to_be_disabled()
     assert len(library.sonarr.state.pushed) == 1
+
+
+def test_downloading_an_episode_from_a_stream(page, library, tmp_path):
+    url, api = library.url, page.context.request
+    [sonarr] = [
+        row for row in api.get(f"{url}/api/v1/application").json() if row["kind"] == "sonarr"
+    ]
+    page.goto(f"{url}/settings/applications")
+    page.get_by_role("button", name="Sonarr").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Allow Imports").check()
+    dialog.get_by_role("button", name="Save").click()
+    expect(page.get_by_text("Imports Allowed")).to_be_visible()
+
+    page.goto(f"{url}/settings/streams")
+    page.get_by_role("button", name="Add stream").click()
+    dialog.get_by_label("Series").select_option(label=f"Harbor Lights ({sonarr['name']})")
+    dialog.get_by_label("URL").fill("https://elsewhere.example/@harbor")
+    dialog.get_by_role("button", name="Test").click()
+    expect(dialog.get_by_text("elsewhere.example is not an allowed site")).to_be_visible()
+    dialog.get_by_label("URL").fill("https://www.youtube.com/@harbor")
+    dialog.get_by_label("Title Must Contain").fill("Harbor")
+    dialog.get_by_role("button", name="Test").click()
+    expect(dialog.get_by_text("5 videos. They match 1 of")).to_be_visible()
+    page.screenshot(path=tmp_path / "stream.png")
+    dialog.get_by_role("button", name="Save").click()
+    expect(page.get_by_role("button", name="Harbor Lights")).to_be_visible()
+
+    page.goto(f"{url}/wanted/episodes")
+    page.get_by_role("button", name="Interactive search for Low Tide").click()
+    expect(dialog.get_by_role("row")).to_have_count(3)  # heading and two videos
+    page.screenshot(path=tmp_path / "videos.png")
+    dialog.get_by_role("button", name="Download Harbor Lights: Low Tide", exact=True).click()
+    dialog.get_by_role("link", name="queue").click()
+    expect(page.get_by_role("heading", name="Queue")).to_be_attached()
+    expect(page.get_by_text("Imported", exact=True)).to_be_visible(timeout=30_000)
+    page.screenshot(path=tmp_path / "queue.png")
+    assert len(library.sonarr.state.imported) == 1
+
+    page.goto(f"{url}/wanted/episodes")
+    expect(page.get_by_role("table")).to_be_visible()
+    expect(page.get_by_role("button", name="Low Tide", exact=True)).to_have_count(0)
+
+
+def test_an_automatic_stream_with_shared_settings(page, library, tmp_path):
+    url = library.url
+    page.goto(f"{url}/settings/applications")
+    page.get_by_role("button", name="Sonarr").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Allow Imports").check()
+    dialog.get_by_role("button", name="Save").click()
+    expect(dialog).to_have_count(0)
+
+    page.goto(f"{url}/settings/streams")
+    page.get_by_role("button", name="Add shared settings").click()
+    dialog.get_by_label("Name", exact=True).fill("Harbor Media")
+    dialog.get_by_label("URL").fill("https://www.youtube.com/")
+    dialog.get_by_label("Title Must Contain").fill("Harbor")
+    dialog.get_by_label("Skip videos that are only a part").check()
+    dialog.get_by_label("Hours to wait").fill("6")
+    dialog.get_by_role("button", name="Save").click()
+    expect(page.get_by_role("button", name="Harbor Media")).to_be_visible()
+
+    page.get_by_role("button", name="Add stream").click()
+    dialog.get_by_label("Series").select_option(label="Harbor Lights (Sonarr)")
+    dialog.get_by_label("Shared Settings").select_option(label="Harbor Media")
+    expect(dialog.get_by_label("Title Must Contain")).to_have_count(0)
+    dialog.get_by_label("Subtitles", exact=True).uncheck()
+    dialog.get_by_label("URL").fill("@harbor")
+    dialog.get_by_label("Automatic", exact=True).check()
+    page.screenshot(path=tmp_path / "automatic.png")
+    dialog.get_by_role("button", name="Save").click()
+    expect(page.get_by_text("https://www.youtube.com/@harbor")).to_be_visible()
+    expect(dialog).to_have_count(0)
+
+    page.get_by_label("Extra Seconds Between Downloads").fill("3")
+    page.get_by_role("button", name="Save Options").click()
+    expect(page.get_by_role("button", name="Save Options")).to_be_disabled()
+    page.screenshot(path=tmp_path / "streams.png", full_page=True)
+
+    page.goto(f"{url}/activity/queue")
+    expect(page.get_by_text("Imported", exact=True)).to_be_visible(timeout=30_000)
+    expect(page.get_by_role("cell", name="Automatic")).to_be_visible()
+    page.goto(f"{url}/activity/history")
+    expect(page.get_by_text("Import (Automatic)")).to_be_visible()
+    [file] = library.sonarr.state.imported
+    assert "S02E05" in file["path"]
+    page.goto(f"{url}/settings/streams")
+    expect(page.get_by_label("Extra Seconds Between Downloads")).to_have_value("3")
+
+
+def test_settings_that_used_to_be_in_a_file(page, library, tmp_path):
+    url = library.url
+    page.goto(f"{url}/settings/general")
+    # The environment sets this one here, so it can't be changed.
+    expect(page.get_by_label("Staging Folder")).to_be_disabled()
+    expect(page.get_by_text("Set by HARVESTARR_STAGING_DIR")).to_be_visible()
+    page.get_by_label("Minutes Between Scans").fill("90")
+    page.get_by_label("Allowed Sites").fill("youtube.com, videos.example")
+    page.get_by_role("button", name="Save Settings").click()
+    expect(page.get_by_role("button", name="Save Settings")).to_be_disabled()
+    page.screenshot(path=tmp_path / "general.png", full_page=True)
+    page.goto(f"{url}/system/tasks")
+    expect(page.get_by_text("90 minutes").first).to_be_visible()
+
+    page.goto(f"{url}/settings/streams")
+    cookies = "# Netscape HTTP Cookie File\n.videos.example\tTRUE\t/\tTRUE\t0\tid\tx\n"
+    page.get_by_label("Add a File").set_input_files(
+        {"name": "members.txt", "mimeType": "text/plain", "buffer": cookies.encode()}
+    )
+    expect(page.get_by_role("button", name="Delete members.txt")).to_be_visible()
+
+    page.get_by_role("button", name="Import config.yml").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("File").set_input_files(
+        Path(__file__).parents[1] / "fixtures/stream_harvestarr_config.yml"
+    )
+    expect(dialog.get_by_text("Scan interval: 90 → 45")).to_be_visible()
+    page.screenshot(path=tmp_path / "import.png")
+    dialog.get_by_role("button", name="Import").click()
+    expect(dialog.get_by_text("Imported", exact=True)).to_be_visible()
+    dialog.get_by_role("button", name="Close").last.click()
+    expect(page.get_by_role("button", name="Harbor Lights")).to_have_count(4)
+    page.screenshot(path=tmp_path / "streams.png", full_page=True)
+    page.get_by_role("button", name="Members", exact=False).first.click()
+    expect(dialog.get_by_role("combobox", name="Cookies File")).to_have_value("members.txt")
+
+
+def test_which_source_goes_first(page, library, upstream, tmp_path):
+    url, api = library.url, page.context.request
+    [sonarr] = [
+        row for row in api.get(f"{url}/api/v1/application").json() if row["kind"] == "sonarr"
+    ]
+    body = {"kind": "sonarr", "name": "Sonarr", "baseUrl": sonarr["baseUrl"]}
+    body |= {"allowSearch": True, "allowImport": True}
+    assert api.put(f"{url}/api/v1/application/{sonarr['id']}", data=body).ok
+    source = {"name": "Prowlarr", "baseUrl": upstream("prowlarr").url, "apiKey": "demo"}
+    assert api.post(f"{url}/api/v1/source", data=source).ok
+    stream = {"applicationId": sonarr["id"], "seriesKey": "tvdb-series:400001"}
+    stream |= {"url": "https://www.youtube.com/@harbor"}
+    assert api.post(f"{url}/api/v1/stream", data=stream).ok
+    dialog = page.get_by_role("dialog")
+
+    def order():
+        page.goto(f"{url}/wanted/episodes")
+        page.get_by_role("button", name="Interactive search for Low Tide").click()
+        expect(dialog.get_by_role("table")).to_have_count(2)
+        return dialog.get_by_role("heading", level=3).all_inner_texts()
+
+    assert order() == ["Stream", "Indexers"]
+    page.goto(f"{url}/settings/sources")
+    page.get_by_label("First Choice").select_option(label="Indexers, through Sonarr")
+    page.get_by_label("Hours for Sonarr").fill("12")
+    save = page.get_by_role("button", name="Save Order")
+    save.click()
+    expect(save).to_be_disabled()
+    page.screenshot(path=tmp_path / "order.png", full_page=True)
+    assert order() == ["Indexers", "Stream"]
+    page.screenshot(path=tmp_path / "both.png")
+    # The stream itself has the last word.
+    page.goto(f"{url}/settings/streams")
+    page.get_by_role("button", name="Harbor Lights").click()
+    dialog.get_by_label("Goes First").select_option(label="This stream")
+    dialog.get_by_role("button", name="Save").click()
+    expect(dialog).to_have_count(0)
+    assert order() == ["Stream", "Indexers"]

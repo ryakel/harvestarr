@@ -21,7 +21,8 @@ class Scheduler:
         self._scanner = scanner
         self.interval = interval
         self._wake = threading.Event()
-        self._requests: dict[int, bool] = {}  # application id -> accept an empty library
+        # application id -> what asked for it, and whether to accept an empty library
+        self._requests: dict[int, tuple[str, bool]] = {}
         self._active: int | None = None
         self._lock = threading.Lock()
         self._thread = threading.Thread(target=self._run, name="scheduler", daemon=True)
@@ -38,11 +39,18 @@ class Scheduler:
     def alive(self) -> bool:
         return self._thread.is_alive()
 
-    def request(self, application_ids: list[int], accept_empty: bool = False) -> None:
+    def request(
+        self, application_ids: list[int], accept_empty: bool = False, trigger: str = "manual"
+    ) -> None:
         """Queue scans to run now. Repeated requests collapse into one."""
         with self._lock:
             for application_id in application_ids:
-                self._requests[application_id] = accept_empty
+                if trigger == "manual" or application_id not in self._requests:
+                    self._requests[application_id] = (trigger, accept_empty)
+        self._wake.set()
+
+    def set_interval(self, interval: timedelta) -> None:
+        self.interval = interval
         self._wake.set()
 
     @property
@@ -82,9 +90,9 @@ class Scheduler:
                 if not self._requests:
                     break
                 application_id = next(iter(self._requests))
-                accept_empty = self._requests.pop(application_id)
+                trigger, accept_empty = self._requests.pop(application_id)
                 self._active = application_id
-            self._scan(application_id, "manual", accept_empty)
+            self._scan(application_id, trigger, accept_empty)
 
         now = utcnow()
         with self._sessions() as session:

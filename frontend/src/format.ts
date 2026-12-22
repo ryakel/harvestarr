@@ -1,4 +1,4 @@
-import type { Action, Finding } from './api';
+import type { Action, Download, Finding } from './api';
 
 export const formatDate = (iso: string | null) =>
   iso
@@ -35,14 +35,52 @@ export function actionStatus({ kind, status }: Action): { text: string; tone: To
     case 'sending':
       return { text: 'Sending', tone: 'info' };
     case 'sent':
-      return { text: kind === 'grab' ? 'Accepted' : 'Search Started', tone: 'success' };
+      return {
+        text: { search: 'Search Started', grab: 'Accepted', import: 'Imported' }[kind],
+        tone: 'success',
+      };
     case 'refused':
-      return { text: kind === 'grab' ? 'Not Grabbed' : 'Not Searched', tone: 'warning' };
+      return {
+        text: { search: 'Not Searched', grab: 'Not Grabbed', import: 'Not Imported' }[kind],
+        tone: 'warning',
+      };
     case 'failed':
       return { text: 'Failed', tone: 'danger' };
     case 'unknown':
       return { text: 'Unknown', tone: 'warning' };
   }
+}
+
+export function downloadStatus({ status }: Download): { text: string; tone: Tone } {
+  switch (status) {
+    case 'queued':
+      return { text: 'Queued', tone: 'default' };
+    case 'downloading':
+      return { text: 'Downloading', tone: 'queue' };
+    case 'importing':
+      return { text: 'Importing', tone: 'queue' };
+    case 'imported':
+      return { text: 'Imported', tone: 'success' };
+    case 'failed':
+      return { text: 'Failed', tone: 'danger' };
+    case 'cancelled':
+      return { text: 'Cancelled', tone: 'default' };
+    case 'interrupted':
+      return { text: 'Interrupted', tone: 'warning' };
+    case 'unknown':
+      return { text: 'Unknown', tone: 'warning' };
+  }
+}
+
+export function formatDuration(seconds: number | null) {
+  if (seconds === null) {
+    return '';
+  }
+  const total = Math.round(seconds);
+  const parts = [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60];
+  return (parts[0] ? parts : parts.slice(1))
+    .map((part, index) => (index ? String(part).padStart(2, '0') : part))
+    .join(':');
 }
 
 export function formatSize(bytes: number) {
@@ -53,6 +91,9 @@ export function formatSize(bytes: number) {
 
 /** The one thing most worth knowing about an item right now. */
 export function statusOf(finding: Finding): { text: string; tone: Tone } {
+  if (finding.downloading) {
+    return { text: 'Downloading', tone: 'queue' };
+  }
   switch (finding.acquisition) {
     case 'queued':
       return { text: 'Queued', tone: 'queue' };
@@ -82,6 +123,9 @@ export function nextStep(finding: Finding): string {
   if (finding.excluded) {
     return 'You excluded this. Restore it to see it with the other missing items.';
   }
+  if (finding.downloading) {
+    return 'Nothing to do. Harvestarr is downloading a video of it. See Activity > Queue.';
+  }
   switch (finding.acquisition) {
     case 'queued':
     case 'importPending':
@@ -104,6 +148,9 @@ export function nextStep(finding: Finding): string {
   }
   if (finding.availability !== 'available') {
     return `Wait. ${app} is monitoring it and can pick it up after release.`;
+  }
+  if (finding.canStream) {
+    return 'Choose Interactive Search to see whether its stream has it.';
   }
   return finding.canSearch
     ? `Choose Search to have ${app} look for it now.`

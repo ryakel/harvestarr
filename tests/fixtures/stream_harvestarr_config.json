@@ -1,0 +1,97 @@
+{
+ "_about": "Recorded from Stream Harvestarr v1.11.0 (cbbdea8) reading stream_harvestarr_config.yml. Don't edit by hand.",
+ "base_url": "http://sonarr.invalid:8989/tv",
+ "scan_interval": 45,
+ "debug": true,
+ "options": {
+  "default_format": "best[height<=720]",
+  "container": "mp4",
+  "sleep_requests": 2,
+  "download_delay": 7,
+  "rate_limit_sleep": 600,
+  "exponential_backoff": false,
+  "backoff_multiplier": 1.5,
+  "backoff_max": 1800
+ },
+ "streams": [
+  {
+   "url": "https://www.youtube.com/playlist?list=PLone",
+   "username": null,
+   "password": null,
+   "cookies_file": null,
+   "format": "bestvideo+bestaudio/best",
+   "oldest_first": true,
+   "offset_minutes": 13144,
+   "subtitles": [],
+   "auto_subtitles": false,
+   "strict_parts": true,
+   "channel_search": true,
+   "sonarr_match": ".-.#[0-9]*$",
+   "sonarr_replace": "",
+   "site_match": "\\s*\\|.*$",
+   "site_replace": "",
+   "require": "Harbor"
+  },
+  {
+   "url": "https://www.youtube.com/@harbor",
+   "username": "made-up-user",
+   "password": "made-up-password",
+   "cookies_file": "members.txt",
+   "format": null,
+   "oldest_first": false,
+   "offset_minutes": 4320,
+   "subtitles": [
+    "en",
+    "es"
+   ],
+   "auto_subtitles": false,
+   "strict_parts": false,
+   "channel_search": false,
+   "sonarr_match": null,
+   "sonarr_replace": "",
+   "site_match": null,
+   "site_replace": "",
+   "require": null
+  },
+  {
+   "url": "https://videos.example/harbor",
+   "username": null,
+   "password": null,
+   "cookies_file": null,
+   "format": null,
+   "oldest_first": false,
+   "offset_minutes": 4320,
+   "subtitles": [
+    "en"
+   ],
+   "auto_subtitles": false,
+   "strict_parts": false,
+   "channel_search": false,
+   "sonarr_match": null,
+   "sonarr_replace": "",
+   "site_match": null,
+   "site_replace": "",
+   "require": null
+  },
+  {
+   "url": "https://www.youtube.com/",
+   "username": "made-up-user",
+   "password": "made-up-password",
+   "cookies_file": "members.txt",
+   "format": null,
+   "oldest_first": true,
+   "offset_minutes": 60,
+   "subtitles": [
+    "en"
+   ],
+   "auto_subtitles": true,
+   "strict_parts": false,
+   "channel_search": false,
+   "sonarr_match": null,
+   "sonarr_replace": "",
+   "site_match": null,
+   "site_replace": "",
+   "require": null
+  }
+ ]
+}

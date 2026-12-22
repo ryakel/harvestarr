@@ -239,7 +239,7 @@ export function Missing({ kind }: { kind: 'movie' | 'episode' }) {
               disabled={searching.isPending}
             />
           )}
-          {row.canSearch && !row.excluded && canBrowse && (
+          {!row.excluded && (row.canStream || (row.canSearch && canBrowse)) && (
             <IconButton
               icon={faUser}
               label={`Interactive search for ${row.title}`}

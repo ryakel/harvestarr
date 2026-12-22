@@ -8,6 +8,7 @@ services:
       PYTHONPATH: /dev-src
     volumes:
       - ../backend/devarr:/dev-src/devarr:ro
+      - staging:/staging:ro
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:18989/ping"]
       interval: 2s
@@ -19,11 +20,15 @@ services:
         condition: service_healthy
     environment:
       HARVESTARR_DEMO: "true"
+      HARVESTARR_STAGING_DIR: /staging
       HARVESTARR_DEMO_SONARR_URL: http://upstreams:18989
       HARVESTARR_DEMO_RADARR_URL: http://upstreams:17878
       HARVESTARR_DEMO_PROWLARR_URL: http://upstreams:19696
+    volumes:
+      - staging:/staging
     tmpfs:
       - /config:uid=1000,gid=1000
+      - /tmp
     ports:
       - "127.0.0.1:8790:8790"
     read_only: true
@@ -31,3 +36,11 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+
+volumes:
+  # In memory, and writable by Harvestarr's user.
+  staging:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: uid=1000,gid=1000

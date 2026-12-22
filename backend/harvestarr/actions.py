@@ -1,16 +1,20 @@
-"""Actions a user asks for: rechecked first, never automatic, always recorded."""
+"""What Harvestarr asks of an application: rechecked first, always recorded.
+
+A user starts each one, except for series with a stream they set to automatic: imports, and
+searches if they turned those on too.
+"""
 
 import logging
 import threading
 from collections.abc import Callable
 from datetime import timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import exists, or_, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from .core.redaction import redact
 from .core.time import utcnow
-from .database.models import Action, Application, Finding
+from .database.models import Action, Application, Download, Exclusion, Finding
 from .integrations.arr import ACQUISITION_TEXT
 from .integrations.client import UpstreamError
 from .integrations.releases import Release, identify
@@ -25,6 +29,20 @@ from .integrations.search import (
 logger = logging.getLogger(__name__)
 # A search takes a while to show up in the queue. Until then only we know about it.
 COOLDOWN = timedelta(minutes=10)
+ACTIVE_DOWNLOAD = ("queued", "downloading", "importing")
+
+
+_group_excluded = exists().where(
+    Exclusion.application_id == Finding.application_id,
+    Exclusion.scope == "group",
+    Exclusion.key == Finding.group_key,
+)
+_item_excluded = exists().where(
+    Exclusion.application_id == Finding.application_id,
+    Exclusion.scope == "item",
+    Exclusion.key == Finding.key,
+)
+excluded = or_(_item_excluded, _group_excluded)
 
 
 def blocked(finding: Finding) -> str | None:
@@ -42,7 +60,7 @@ def blocked(finding: Finding) -> str | None:
     return None
 
 
-def _name(finding: Finding) -> str:
+def item_name(finding: Finding) -> str:
     if finding.kind == "episode":
         number = f"S{finding.season:02}E{finding.episode:02}"
         return f"{finding.group_title} - {number} - {finding.title}"
@@ -56,10 +74,12 @@ class Searcher:
         client_factory: Callable[[Application], SearchClient] = (
             lambda app: SearchClient(app.base_url, app.api_key)
         ),
+        import_series: frozenset[str] = frozenset(),
     ):
         self._sessions = sessions
+        self._import_series = import_series
         self._client_factory = client_factory
-        self._lock = threading.Lock()  # one at a time, so two clicks can't both pass the checks
+        self.lock = threading.Lock()  # one at a time, so two clicks can't both pass the checks
 
     def recover_interrupted(self) -> None:
         with self._sessions.begin() as session:
@@ -72,8 +92,8 @@ class Searcher:
                 )
             )
 
-    def search(self, finding_ids: list[int]) -> list[Action]:
-        with self._lock:
+    def search(self, finding_ids: list[int], automatic: bool = False) -> list[Action]:
+        with self.lock:
             with self._sessions() as session:
                 rows = session.execute(
                     select(Finding, Application)
@@ -87,12 +107,12 @@ class Searcher:
             return [
                 action
                 for application, findings in by_application.values()
-                for action in self._search_in(application, findings)
+                for action in self._search_in(application, findings, automatic)
             ]
 
     def grab(self, finding_id: int, release: Release) -> Action | None:
         """Hand a release the user picked to the application that wants it."""
-        with self._lock:
+        with self.lock:
             with self._sessions() as session:
                 row = session.execute(
                     select(Finding, Application).join(Application).where(Finding.id == finding_id)
@@ -100,12 +120,12 @@ class Searcher:
             if row is None:
                 return None
             finding, application = row
-            if reason := self._refusal(application, finding, "grab"):
-                return self._record(application, finding, "refused", reason, release)
+            if reason := self.refusal(application, finding, "grab"):
+                return self._record(application, finding, "refused", reason, "grab", release.title)
             with self._client_factory(application) as client:
                 try:
                     queue = open_for_search(client, application.kind)
-                    reason = self._live_refusal(client, application, finding, queue)
+                    reason = self.live_refusal(client, application, finding, queue)
                     if reason is None and search_running(
                         client, application.kind, finding.upstream_id
                     ):
@@ -117,19 +137,32 @@ class Searcher:
                         if match != "exact":
                             reason = f"{application.name} would take this for something else"
                 except UpstreamError as error:
-                    return self._record(application, finding, "failed", redact(error), release)
+                    return self._record(
+                        application, finding, "failed", redact(error), "grab", release.title
+                    )
                 if reason:
-                    return self._record(application, finding, "refused", reason, release)
-                return self._send(
-                    application, finding, lambda: client.push_release(release), release
+                    return self._record(
+                        application, finding, "refused", reason, "grab", release.title
+                    )
+                return self.send(
+                    application,
+                    finding,
+                    lambda: client.push_release(release),
+                    "grab",
+                    release.title,
                 )
 
-    def _search_in(self, application: Application, findings: list[Finding]) -> list[Action]:
+    def _search_in(
+        self, application: Application, findings: list[Finding], automatic: bool
+    ) -> list[Action]:
+        def record(finding: Finding, status: str, message: str) -> Action:
+            return self._record(application, finding, status, message, automatic=automatic)
+
         actions = []
         ready = []
         for finding in findings:
-            if reason := self._refusal(application, finding, "search"):
-                actions.append(self._record(application, finding, "refused", reason))
+            if reason := self.refusal(application, finding, "search"):
+                actions.append(record(finding, "refused", reason))
             else:
                 ready.append(finding)
         if not ready:
@@ -138,22 +171,37 @@ class Searcher:
             try:
                 queue = open_for_search(client, application.kind)
             except UpstreamError as error:
-                return actions + [
-                    self._record(application, finding, "failed", redact(error)) for finding in ready
-                ]
+                return actions + [record(finding, "failed", redact(error)) for finding in ready]
             for finding in ready:
-                actions.append(self._search_one(client, application, finding, queue))
+                actions.append(self._search_one(client, application, finding, queue, automatic))
         return actions
 
-    def _refusal(self, application: Application, finding: Finding, kind: str) -> str | None:
-        if not application.enabled or not application.allow_search:
-            return f"Searches are turned off for {application.name}"
+    def out_of_scope(self, finding: Finding) -> str | None:
+        """The administrator's limit on imports. Nothing in the interface can widen it."""
+        if self._import_series and finding.group_key not in self._import_series:
+            return "HARVESTARR_IMPORT_SERIES does not include this series"
+        return None
+
+    def refusal(self, application: Application, finding: Finding, kind: str) -> str | None:
+        """What we already know against it. `kind` is search, grab or import."""
+        allowed = application.allow_import if kind == "import" else application.allow_search
+        if not application.enabled or not allowed:
+            what = "Imports" if kind == "import" else "Searches"
+            return f"{what} are turned off for {application.name}"
+        if kind == "import" and (reason := self.out_of_scope(finding)):
+            return reason
         if reason := blocked(finding):
             return reason
         # The application itself guards against a grab right after a search: it is asked whether
         # the search is still running, and it knows what that search grabbed.
-        kinds = ("search", "grab") if kind == "search" else ("grab",)
+        kinds = ("search", "grab", "import") if kind == "search" else ("grab", "import")
         with self._sessions() as session:
+            if session.scalar(
+                select(Download.id).where(
+                    Download.finding_id == finding.id, Download.status.in_(ACTIVE_DOWNLOAD)
+                )
+            ):
+                return "Harvestarr is already downloading it"
             recent = session.scalar(
                 select(Action.id).where(
                     Action.application_id == application.id,
@@ -166,7 +214,7 @@ class Searcher:
         return "This was already done in the last 10 minutes" if recent else None
 
     @staticmethod
-    def _live_refusal(client, application: Application, finding: Finding, queue) -> str | None:
+    def live_refusal(client, application: Application, finding: Finding, queue) -> str | None:
         """What the application says right now, against what the last scan said."""
         acquisition, evidence = queue.lookup(finding.upstream_id)
         if acquisition != "none":
@@ -179,29 +227,32 @@ class Searcher:
         }
         return still_missing(client, application.kind, finding.upstream_id, expected)
 
-    def _search_one(self, client, application, finding, queue) -> Action:
+    def _search_one(self, client, application, finding, queue, automatic) -> Action:
         try:
-            reason = self._live_refusal(client, application, finding, queue)
+            reason = self.live_refusal(client, application, finding, queue)
         except UpstreamError as error:
-            return self._record(application, finding, "failed", redact(error))
+            return self._record(application, finding, "failed", redact(error), automatic=automatic)
         if reason:
-            return self._record(application, finding, "refused", reason)
+            return self._record(application, finding, "refused", reason, automatic=automatic)
 
         def start() -> tuple[bool, str]:
             client.start_search(application.kind, finding.upstream_id)
             return True, f"{application.name} is searching its indexers"
 
-        return self._send(application, finding, start)
+        return self.send(application, finding, start, automatic=automatic)
 
-    def _send(
+    def send(
         self,
         application: Application,
         finding: Finding,
         send: Callable[[], tuple[bool, str]],
-        release: Release | None = None,
+        kind: str = "search",
+        release_title: str | None = None,
+        automatic: bool = False,
     ) -> Action:
+        """Do it, once, and record what came of it."""
         # Written down before sending, so not even a crash can leave it unrecorded.
-        action = self._record(application, finding, "sending", None, release)
+        action = self._record(application, finding, "sending", None, kind, release_title, automatic)
         try:
             taken, message = send()
             status = "sent" if taken else "refused"
@@ -221,18 +272,21 @@ class Searcher:
         finding: Finding,
         status: str,
         message: str | None,
-        release: Release | None = None,
+        kind: str = "search",
+        release_title: str | None = None,
+        automatic: bool = False,
     ) -> Action:
         action = Action(
             application_id=application.id,
             application_name=application.name,
             finding_key=finding.key,
-            title=_name(finding),
-            kind="grab" if release else "search",
-            release_title=release.title if release else None,
+            title=item_name(finding),
+            kind=kind,
+            release_title=release_title,
             status=status,
             message=message,
             requested_at=utcnow(),
+            automatic=automatic,
         )
         with self._sessions.begin() as session:
             session.add(action)

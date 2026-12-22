@@ -1,13 +1,139 @@
 import { faDownload } from '@fortawesome/free-solid-svg-icons';
-import { type Finding, type Release, useGrab, useReleases } from '../api';
+import { Link } from 'react-router';
+import {
+  type Finding,
+  type Release,
+  type Video,
+  useDownloadVideo,
+  useGrab,
+  useReleases,
+  useSources,
+  useStreamOptions,
+  useStreams,
+  useVideos,
+} from '../api';
 import { type Column, Table } from '../Components/Table';
 import { Alert, IconButton, Label, Loading, Modal } from '../Components/ui';
-import { actionStatus, episodeNumber, formatRelative, formatSize } from '../format';
+import {
+  actionStatus,
+  episodeNumber,
+  formatDuration,
+  formatRelative,
+  formatSize,
+} from '../format';
 
 type Row = Omit<Release, 'id'> & { id: number; offer: string | null };
 
 export function InteractiveSearch({ finding, onClose }: { finding: Finding; onClose: () => void }) {
-  const { data, error } = useReleases(finding.id);
+  const { data: sources } = useSources();
+  const { data: streams, isPending: readingStreams } = useStreams();
+  const { data: options, isPending: readingOptions } = useStreamOptions();
+  const stream = streams?.find(
+    (row) =>
+      row.enabled &&
+      row.applicationId === finding.applicationId &&
+      row.seriesKey === finding.groupKey
+  );
+  const streamsFirst = (stream?.prefer ?? options?.prefer ?? 'streams') === 'streams';
+  const indexers = finding.canSearch && !!sources?.some((source) => source.enabled);
+  const name =
+    finding.kind === 'episode'
+      ? `${finding.groupTitle} - ${episodeNumber(finding)} - ${finding.title}`
+      : finding.title;
+  const both = finding.canStream && indexers;
+  const videos = finding.canStream && (
+    <section key="videos">
+      {both && <h3>Stream</h3>}
+      <Videos finding={finding} />
+    </section>
+  );
+  const releases = indexers && (
+    <section key="releases">
+      {both && <h3>Indexers</h3>}
+      <Releases finding={finding} />
+    </section>
+  );
+  return (
+    <Modal title={`Interactive Search - ${name}`} onClose={onClose} wide>
+      {readingStreams || readingOptions ? (
+        <Loading />
+      ) : streamsFirst ? (
+        [videos, releases]
+      ) : (
+        [releases, videos]
+      )}
+    </Modal>
+  );
+}
+
+type VideoRow = Omit<Video, 'id'> & { id: number; offer: string };
+
+function Videos({ finding }: { finding: Finding }) {
+  const { data, error } = useVideos(finding.id, true);
+  const download = useDownloadVideo();
+  const columns: Column<VideoRow>[] = [
+    {
+      key: 'title',
+      title: 'Title',
+      className: 'wrap release-title',
+      render: (row) => (
+        <a href={row.url} target="_blank" rel="noreferrer">
+          {row.title}
+        </a>
+      ),
+    },
+    { key: 'site', title: 'Site', render: (row) => new URL(row.url).hostname.replace(/^www\./, '') },
+    { key: 'duration', title: 'Length', render: (row) => formatDuration(row.duration) },
+    {
+      key: 'actions',
+      title: 'Download',
+      bare: true,
+      render: (row) => (
+        <IconButton
+          icon={faDownload}
+          label={`Download ${row.title}`}
+          disabled={download.isPending || !!download.data}
+          onClick={() => download.mutate(row.offer)}
+        />
+      ),
+    },
+  ];
+  return (
+    <>
+      {!data && !error && (
+        <>
+          <Loading />
+          <p className="muted">Reading the videos of this series. A large channel takes a while.</p>
+        </>
+      )}
+      {error && <Alert tone="danger">{error.message}</Alert>}
+      {download.error && <Alert tone="danger">{download.error.message}</Alert>}
+      {download.data && (
+        <Alert tone="success">
+          Added to the <Link to="/activity/queue">queue</Link>. {finding.applicationName} will be
+          asked to import it once it is downloaded and checked.
+        </Alert>
+      )}
+      {data?.problem && <Alert tone="warning">{data.problem}</Alert>}
+      {data?.videos.length === 0 && (
+        <Alert tone="info">
+          None of the {data.checked} videos match this title. If one should, adjust the rules under
+          Settings &gt; Streams.
+        </Alert>
+      )}
+      {!!data?.videos.length && (
+        <Table
+          caption="Videos"
+          columns={columns}
+          rows={data.videos.map(({ id, ...row }, index) => ({ ...row, offer: id, id: index }))}
+        />
+      )}
+    </>
+  );
+}
+
+function Releases({ finding }: { finding: Finding }) {
+  const { data, error } = useReleases(finding.id, true);
   const grab = useGrab();
   const app = finding.applicationName;
   const done = grab.data?.status === 'sent' || grab.data?.status === 'unknown';
@@ -44,12 +170,8 @@ export function InteractiveSearch({ finding, onClose }: { finding: Finding; onCl
         ),
     },
   ];
-  const name =
-    finding.kind === 'episode'
-      ? `${finding.groupTitle} - ${episodeNumber(finding)} - ${finding.title}`
-      : finding.title;
   return (
-    <Modal title={`Interactive Search - ${name}`} onClose={onClose} wide>
+    <>
       {!data && !error && (
         <>
           <Loading />
@@ -87,6 +209,6 @@ export function InteractiveSearch({ finding, onClose }: { finding: Finding; onCl
           {app} reads {data.unrelated === 1 ? 'it' : 'them'} as something else.
         </p>
       )}
-    </Modal>
+    </>
   );
 }

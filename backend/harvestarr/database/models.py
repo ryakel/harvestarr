@@ -46,6 +46,22 @@ class Application(Base):
     empty_library_held: Mapped[bool] = mapped_column(default=False)
     # Whether a user may start searches in it from Harvestarr.
     allow_search: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # Whether a user may have it import videos that Harvestarr downloaded. Sonarr only.
+    allow_import: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # The staging folder as this application sees it, if that differs.
+    import_path: Mapped[str | None]
+
+
+class GeneralOptions(Base):
+    """Single row: process settings changed in the interface. Empty means the default."""
+
+    __tablename__ = "general_options"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    scan_interval_minutes: Mapped[int | None]
+    log_level: Mapped[str | None] = mapped_column(String(16))
+    staging_dir: Mapped[str | None]
+    stream_domains: Mapped[str | None]
 
 
 class Source(Base):
@@ -59,6 +75,90 @@ class Source(Base):
     base_url: Mapped[str]
     api_key: Mapped[str]
     enabled: Mapped[bool] = mapped_column(default=True)
+
+
+class StreamSettings:
+    """What a stream has of its own, or takes from its service. See streaming/config.py."""
+
+    channel_search: Mapped[bool] = mapped_column(default=False)
+    # Rewrites Sonarr's title, then the site's, before the two are compared.
+    sonarr_match: Mapped[str | None]
+    sonarr_replace: Mapped[str] = mapped_column(default="")
+    site_match: Mapped[str | None]
+    site_replace: Mapped[str] = mapped_column(default="")
+    require: Mapped[str | None]
+    strict_parts: Mapped[bool] = mapped_column(default=False)
+    format: Mapped[str | None]
+    subtitles: Mapped[list] = mapped_column(default=list)  # language codes
+    auto_subtitles: Mapped[bool] = mapped_column(default=False)
+    cookies_file: Mapped[str | None]  # a name in the cookies folder
+    username: Mapped[str | None]
+    password: Mapped[str | None]
+    # Which of several matches comes first. Sites list the newest first.
+    oldest_first: Mapped[bool] = mapped_column(default=True)
+    # How long after the air date an automatic download may start.
+    offset_minutes: Mapped[int] = mapped_column(default=0)
+
+
+class StreamService(StreamSettings, Base):
+    """Settings that several streams share."""
+
+    __tablename__ = "stream_services"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(100), unique=True)
+    url: Mapped[str | None]
+
+
+class Stream(StreamSettings, Base):
+    """Where the videos of a series are, and how to recognise its episodes there.
+
+    A series can have several, such as a playlist for each season. The oldest goes first.
+    """
+
+    __tablename__ = "streams"
+    __table_args__ = (Index("ix_streams_series", "application_id", "series_key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"))
+    series_key: Mapped[str]
+    series_title: Mapped[str]
+    service_id: Mapped[int | None] = mapped_column(ForeignKey("stream_services.id"))
+    inherit: Mapped[list] = mapped_column(default=list)  # names of settings groups
+    url: Mapped[str]  # with a service, it can be relative or empty
+    enabled: Mapped[bool] = mapped_column(default=True)
+    # Whether to download missing episodes without being asked.
+    automatic: Mapped[bool] = mapped_column(default=False)
+    # Overrides StreamOptions.prefer for this stream.
+    prefer: Mapped[str | None] = mapped_column(String(8))
+    checked_at: Mapped[datetime | None]
+    last_error: Mapped[str | None]
+
+
+class StreamOptions(Base):
+    """Single row: how to treat all streaming sites."""
+
+    __tablename__ = "stream_options"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    default_format: Mapped[str] = mapped_column(
+        default="bestvideo[width<=1920]+bestaudio/best[width<=1920]"
+    )
+    container: Mapped[str] = mapped_column(String(8), default="mkv")
+    # Seconds between requests, and extra seconds between downloads.
+    sleep_requests: Mapped[int] = mapped_column(default=0)
+    download_delay: Mapped[int] = mapped_column(default=0)
+    # Seconds to stay away when a site says to slow down, growing each time it says so again.
+    rate_limit_sleep: Mapped[int] = mapped_column(default=900)
+    exponential_backoff: Mapped[bool] = mapped_column(default=True)
+    backoff_multiplier: Mapped[float] = mapped_column(default=2.0)
+    backoff_max: Mapped[int] = mapped_column(default=3600)
+    # Which goes first for an episode: "streams", or "indexers", which Sonarr looks after.
+    prefer: Mapped[str] = mapped_column(String(8), default="streams", server_default="streams")
+    # With indexers first, how many hours Sonarr gets before a stream is used automatically.
+    head_start_hours: Mapped[int] = mapped_column(default=24, server_default="24")
+    # Whether Harvestarr asks Sonarr to search by itself when it is the indexers' turn.
+    auto_search: Mapped[bool] = mapped_column(default=False, server_default=false())
 
 
 class Finding(Base):
@@ -138,7 +238,7 @@ class ScanRun(Base):
     application_id: Mapped[int] = mapped_column(
         ForeignKey("applications.id", ondelete="CASCADE"), index=True
     )
-    trigger: Mapped[str] = mapped_column(String(16))  # scheduled | manual
+    trigger: Mapped[str] = mapped_column(String(16))  # scheduled | manual | import
     status: Mapped[str] = mapped_column(String(16))  # running | success | failed | interrupted
     started_at: Mapped[datetime]
     finished_at: Mapped[datetime | None]
@@ -149,7 +249,7 @@ class ScanRun(Base):
 
 
 class Action(Base):
-    """Something a user asked for, and what came of it. Outlives the application."""
+    """Something asked of an application, and what came of it. Outlives the application."""
 
     __tablename__ = "actions"
 
@@ -160,11 +260,38 @@ class Action(Base):
     application_name: Mapped[str]
     finding_key: Mapped[str]
     title: Mapped[str]
-    kind: Mapped[str] = mapped_column(String(16))  # search | grab
+    kind: Mapped[str] = mapped_column(String(16))  # search | grab | import
     status: Mapped[str] = mapped_column(String(16))  # sending | sent | refused | failed | unknown
-    release_title: Mapped[str | None]  # for a grab
+    release_title: Mapped[str | None]  # for a grab or an import
     message: Mapped[str | None]
     requested_at: Mapped[datetime]
+    # Whether Harvestarr did it by itself, for a stream set to automatic.
+    automatic: Mapped[bool] = mapped_column(default=False, server_default=false())
+
+
+class Download(Base):
+    """A video on its way from the site to the application."""
+
+    __tablename__ = "downloads"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    finding_id: Mapped[int | None] = mapped_column(
+        ForeignKey("findings.id", ondelete="SET NULL"), index=True
+    )
+    application_name: Mapped[str]
+    title: Mapped[str]
+    video_title: Mapped[str]
+    url: Mapped[str]
+    stream_id: Mapped[int | None] = mapped_column(ForeignKey("streams.id", ondelete="SET NULL"))
+    automatic: Mapped[bool] = mapped_column(default=False)
+    attempts: Mapped[int] = mapped_column(default=1)
+    kept: Mapped[bool] = mapped_column(default=False)  # its video awaits the user's decision
+    folder: Mapped[str]  # its own folder inside the staging folder
+    # queued | downloading | importing, then imported | failed | cancelled | interrupted | unknown
+    status: Mapped[str] = mapped_column(String(16), index=True)
+    message: Mapped[str | None]
+    created_at: Mapped[datetime]
+    finished_at: Mapped[datetime | None]
 
 
 class AuthState(Base):
