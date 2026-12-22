@@ -27,6 +27,12 @@ export function Queue() {
             {row.videoTitle}
           </a>
           {row.message && <div className="muted">{row.message}</div>}
+          {row.kept && (
+            <div className="muted">
+              Harvestarr won't try again by itself until you remove this. Removing it also deletes
+              the kept video.
+            </div>
+          )}
         </>
       ),
     },
@@ -40,6 +46,7 @@ export function Queue() {
         </Label>
       ),
     },
+    { key: 'by', title: 'Started', render: (row) => (row.automatic ? 'Automatic' : 'By You') },
     { key: 'added', title: 'Added', render: (row) => formatRelative(row.createdAt) },
     {
       key: 'actions',
@@ -64,7 +71,8 @@ export function Queue() {
       {change.error && <Alert tone="danger">{change.error.message}</Alert>}
       {!data && !error && <Loading />}
       {data?.length === 0 && (
-        <Alert tone="info">Videos you pick in Interactive Search will be listed here</Alert>
+        <Alert tone="info">Videos you pick in Interactive Search, and those of automatic streams, will be listed
+          here</Alert>
       )}
       {!!data?.length && <Table caption="Queue" columns={columns} rows={data} />}
     </PageContent>

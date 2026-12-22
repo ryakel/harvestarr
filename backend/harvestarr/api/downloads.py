@@ -18,6 +18,8 @@ class DownloadOut(ApiModel):
     status: str
     progress: float | None = None  # from 0 to 1, while downloading
     message: str | None
+    automatic: bool
+    kept: bool
     created_at: datetime
     finished_at: datetime | None
 
@@ -31,7 +33,7 @@ def to_out(row: Download, progress: float | None = None) -> DownloadOut:
 @router.get("")
 def list_downloads(request: Request, db: Db) -> list[DownloadOut]:
     downloader = request.app.state.downloader
-    rows = db.scalars(select(Download).order_by(Download.id.desc()).limit(200))
+    rows = db.scalars(select(Download).order_by(Download.id.desc()).limit(1000))
     return [to_out(row, downloader.progress_of(row.id)) for row in rows]
 
 

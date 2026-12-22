@@ -4,6 +4,7 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
+from .config import Access
 from .site import DownloadOptions, StreamError, Video
 
 TITLES = (
@@ -18,7 +19,10 @@ TITLES = (
 class DemoSite:
     seconds = 20
 
-    def videos(self, url: str, cookies_file: str | None, limit: int | None = None) -> list[Video]:
+    def paused_for(self) -> float:
+        return 0
+
+    def videos(self, url: str, access: Access, limit: int | None = None) -> list[Video]:
         return [
             Video(f"https://www.youtube.com/watch?v=demo{number}", title, self.seconds)
             for number, title in enumerate(TITLES, start=1)

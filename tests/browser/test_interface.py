@@ -235,3 +235,48 @@ def test_downloading_an_episode_from_a_stream(page, library, tmp_path):
     page.goto(f"{url}/wanted/episodes")
     expect(page.get_by_role("table")).to_be_visible()
     expect(page.get_by_role("button", name="Low Tide", exact=True)).to_have_count(0)
+
+
+def test_an_automatic_stream_with_shared_settings(page, library, tmp_path):
+    url = library.url
+    page.goto(f"{url}/settings/applications")
+    page.get_by_role("button", name="Sonarr").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Allow Imports").check()
+    dialog.get_by_role("button", name="Save").click()
+    expect(dialog).to_have_count(0)
+
+    page.goto(f"{url}/settings/streams")
+    page.get_by_role("button", name="Add shared settings").click()
+    dialog.get_by_label("Name", exact=True).fill("Harbor Media")
+    dialog.get_by_label("URL").fill("https://www.youtube.com/")
+    dialog.get_by_label("Title Must Contain").fill("Harbor")
+    dialog.get_by_label("Skip videos that are only a part").check()
+    dialog.get_by_label("Hours to wait").fill("6")
+    dialog.get_by_role("button", name="Save").click()
+    expect(page.get_by_role("button", name="Harbor Media")).to_be_visible()
+
+    page.get_by_role("button", name="Add stream").click()
+    dialog.get_by_label("Series").select_option(label="Harbor Lights (Sonarr)")
+    dialog.get_by_label("Shared Settings").select_option(label="Harbor Media")
+    expect(dialog.get_by_label("Title Must Contain")).to_have_count(0)
+    dialog.get_by_label("Subtitles", exact=True).uncheck()
+    dialog.get_by_label("URL").fill("@harbor")
+    dialog.get_by_label("Automatic", exact=True).check()
+    page.screenshot(path=tmp_path / "automatic.png")
+    dialog.get_by_role("button", name="Save").click()
+    expect(page.get_by_text("https://www.youtube.com/@harbor")).to_be_visible()
+
+    page.get_by_label("Extra Seconds Between Downloads").fill("3")
+    page.get_by_role("button", name="Save Options").click()
+    page.screenshot(path=tmp_path / "streams.png", full_page=True)
+
+    page.goto(f"{url}/activity/queue")
+    expect(page.get_by_text("Imported", exact=True)).to_be_visible(timeout=30_000)
+    expect(page.get_by_role("cell", name="Automatic")).to_be_visible()
+    page.goto(f"{url}/activity/history")
+    expect(page.get_by_text("Import (Automatic)")).to_be_visible()
+    [file] = library.sonarr.state.imported
+    assert "S02E05" in file["path"]
+    page.goto(f"{url}/settings/streams")
+    expect(page.get_by_label("Extra Seconds Between Downloads")).to_have_value("3")

@@ -65,18 +65,9 @@ class Source(Base):
     enabled: Mapped[bool] = mapped_column(default=True)
 
 
-class Stream(Base):
-    """Where the videos of a series are, and how to recognise its episodes there."""
+class StreamSettings:
+    """What a stream has of its own, or takes from its service. See streaming/config.py."""
 
-    __tablename__ = "streams"
-    __table_args__ = (UniqueConstraint("application_id", "series_key"),)
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"))
-    series_key: Mapped[str]
-    series_title: Mapped[str]
-    url: Mapped[str]
-    enabled: Mapped[bool] = mapped_column(default=True)
     channel_search: Mapped[bool] = mapped_column(default=False)
     # Rewrites Sonarr's title, then the site's, before the two are compared.
     sonarr_match: Mapped[str | None]
@@ -89,6 +80,65 @@ class Stream(Base):
     subtitles: Mapped[list] = mapped_column(default=list)  # language codes
     auto_subtitles: Mapped[bool] = mapped_column(default=False)
     cookies_file: Mapped[str | None]  # a name in the cookies folder
+    username: Mapped[str | None]
+    password: Mapped[str | None]
+    # Which of several matches comes first. Sites list the newest first.
+    oldest_first: Mapped[bool] = mapped_column(default=True)
+    # How long after the air date an automatic download may start.
+    offset_minutes: Mapped[int] = mapped_column(default=0)
+
+
+class StreamService(StreamSettings, Base):
+    """Settings that several streams share."""
+
+    __tablename__ = "stream_services"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(100), unique=True)
+    url: Mapped[str | None]
+
+
+class Stream(StreamSettings, Base):
+    """Where the videos of a series are, and how to recognise its episodes there.
+
+    A series can have several, such as a playlist for each season. The oldest goes first.
+    """
+
+    __tablename__ = "streams"
+    __table_args__ = (Index("ix_streams_series", "application_id", "series_key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"))
+    series_key: Mapped[str]
+    series_title: Mapped[str]
+    service_id: Mapped[int | None] = mapped_column(ForeignKey("stream_services.id"))
+    inherit: Mapped[list] = mapped_column(default=list)  # names of settings groups
+    url: Mapped[str]  # with a service, it can be relative or empty
+    enabled: Mapped[bool] = mapped_column(default=True)
+    # Whether to download missing episodes without being asked.
+    automatic: Mapped[bool] = mapped_column(default=False)
+    checked_at: Mapped[datetime | None]
+    last_error: Mapped[str | None]
+
+
+class StreamOptions(Base):
+    """Single row: how to treat all streaming sites."""
+
+    __tablename__ = "stream_options"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    default_format: Mapped[str] = mapped_column(
+        default="bestvideo[width<=1920]+bestaudio/best[width<=1920]"
+    )
+    container: Mapped[str] = mapped_column(String(8), default="mkv")
+    # Seconds between requests, and extra seconds between downloads.
+    sleep_requests: Mapped[int] = mapped_column(default=0)
+    download_delay: Mapped[int] = mapped_column(default=0)
+    # Seconds to stay away when a site says to slow down, growing each time it says so again.
+    rate_limit_sleep: Mapped[int] = mapped_column(default=900)
+    exponential_backoff: Mapped[bool] = mapped_column(default=True)
+    backoff_multiplier: Mapped[float] = mapped_column(default=2.0)
+    backoff_max: Mapped[int] = mapped_column(default=3600)
 
 
 class Finding(Base):
@@ -168,7 +218,7 @@ class ScanRun(Base):
     application_id: Mapped[int] = mapped_column(
         ForeignKey("applications.id", ondelete="CASCADE"), index=True
     )
-    trigger: Mapped[str] = mapped_column(String(16))  # scheduled | manual
+    trigger: Mapped[str] = mapped_column(String(16))  # scheduled | manual | import
     status: Mapped[str] = mapped_column(String(16))  # running | success | failed | interrupted
     started_at: Mapped[datetime]
     finished_at: Mapped[datetime | None]
@@ -179,7 +229,7 @@ class ScanRun(Base):
 
 
 class Action(Base):
-    """Something a user asked for, and what came of it. Outlives the application."""
+    """Something asked of an application, and what came of it. Outlives the application."""
 
     __tablename__ = "actions"
 
@@ -195,10 +245,12 @@ class Action(Base):
     release_title: Mapped[str | None]  # for a grab or an import
     message: Mapped[str | None]
     requested_at: Mapped[datetime]
+    # Whether Harvestarr did it by itself, for a stream set to automatic.
+    automatic: Mapped[bool] = mapped_column(default=False, server_default=false())
 
 
 class Download(Base):
-    """A video the user picked, on its way from the site to the application."""
+    """A video on its way from the site to the application."""
 
     __tablename__ = "downloads"
 
@@ -210,7 +262,10 @@ class Download(Base):
     title: Mapped[str]
     video_title: Mapped[str]
     url: Mapped[str]
-    options: Mapped[dict]
+    stream_id: Mapped[int | None] = mapped_column(ForeignKey("streams.id", ondelete="SET NULL"))
+    automatic: Mapped[bool] = mapped_column(default=False)
+    attempts: Mapped[int] = mapped_column(default=1)
+    kept: Mapped[bool] = mapped_column(default=False)  # its video awaits the user's decision
     folder: Mapped[str]  # its own folder inside the staging folder
     # queued | downloading | importing, then imported | failed | cancelled | interrupted | unknown
     status: Mapped[str] = mapped_column(String(16), index=True)

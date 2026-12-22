@@ -122,6 +122,7 @@ export interface Action {
   applicationName: string;
   title: string;
   kind: 'search' | 'grab' | 'import';
+  automatic: boolean;
   releaseTitle: string | null;
   status: 'sending' | 'sent' | 'refused' | 'failed' | 'unknown';
   message: string | null;
@@ -134,6 +135,7 @@ export interface SystemStatus {
   urlBase: string;
   configDirectory: string;
   stagingDirectory: string | null;
+  importSeries: string[];
 }
 
 export interface Session {
@@ -334,11 +336,7 @@ export function useGrab() {
   });
 }
 
-export interface StreamInput {
-  applicationId: number;
-  seriesKey: string;
-  url: string;
-  enabled: boolean;
+export interface StreamSettings {
   channelSearch: boolean;
   sonarrMatch: string | null;
   sonarrReplace: string;
@@ -350,13 +348,75 @@ export interface StreamInput {
   subtitles: string[];
   autoSubtitles: boolean;
   cookiesFile: string | null;
+  username: string | null;
+  password: string | null;
+  oldestFirst: boolean;
+  offsetMinutes: number;
+}
+
+export type SettingsGroup =
+  | 'login'
+  | 'cookies'
+  | 'format'
+  | 'order'
+  | 'offset'
+  | 'subtitles'
+  | 'matching'
+  | 'parts'
+  | 'search';
+
+export interface StreamInput extends StreamSettings {
+  applicationId: number;
+  seriesKey: string;
+  serviceId: number | null;
+  inherit: SettingsGroup[];
+  url: string;
+  enabled: boolean;
+  automatic: boolean;
 }
 
 export interface Stream extends StreamInput {
   id: number;
   applicationName: string;
   seriesTitle: string;
+  fullUrl: string;
+  hasPassword: boolean;
+  checkedAt: string | null;
+  lastError: string | null;
 }
+
+export interface ServiceInput extends StreamSettings {
+  title: string;
+  url: string | null;
+}
+
+export interface Service extends ServiceInput {
+  id: number;
+  hasPassword: boolean;
+}
+
+export interface StreamOptions {
+  defaultFormat: string;
+  container: string;
+  sleepRequests: number;
+  downloadDelay: number;
+  rateLimitSleep: number;
+  exponentialBackoff: boolean;
+  backoffMultiplier: number;
+  backoffMax: number;
+}
+
+export const useServices = () =>
+  useQuery({
+    queryKey: ['streams', 'services'],
+    queryFn: () => get<Service[]>('stream/service'),
+  });
+
+export const useStreamOptions = () =>
+  useQuery({
+    queryKey: ['streams', 'options'],
+    queryFn: () => get<StreamOptions>('stream/options'),
+  });
 
 export interface Series {
   applicationId: number;
@@ -414,6 +474,8 @@ export interface Download {
   message: string | null;
   createdAt: string;
   finishedAt: string | null;
+  automatic: boolean;
+  kept: boolean;
 }
 
 export const isActive = (download: Download) =>

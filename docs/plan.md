@@ -32,9 +32,8 @@ through Prowlarr, handing the chosen release to Sonarr or Radarr (`docs/adr/0006
 
 ## Phase 3: streaming acquisition
 
-Built, for episodes the user picks: see [ADR 7](adr/0007-streaming.md) for what was kept, what
-changed and what is missing. Still to decide: automatic downloads per series, which is how Stream
-Harvestarr works today.
+Built, with what Stream Harvestarr can do: see [ADR 7](adr/0007-streaming.md) for what was kept and
+what changed. Automatic downloads are off until turned on for a stream.
 
 ## Later
 

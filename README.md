@@ -14,7 +14,8 @@ searches, grabs or imports. It never deletes anything in them, or changes what i
 - **Interactive Search**: see what your Prowlarr indexers have for an item and pick a release.
   Sonarr or Radarr then downloads and imports it, if it meets their own rules
 - **Streams**: tell it which YouTube channel or playlist a series is on. Interactive Search then
-  shows matching videos. Harvestarr downloads the one you pick, checks it and has Sonarr import it
+  shows matching videos. Harvestarr downloads the one you pick, checks it and has Sonarr import
+  it. Set a stream to automatic, and it does this for every missing episode by itself
 - **Exclusions**: hide a movie, an episode or a whole collection, and it stays hidden
 
 If Sonarr or Radarr is offline, half-answers, or suddenly claims to be empty, Harvestarr
@@ -57,8 +58,13 @@ containers with tiny libraries (`make contract`). Older versions are not support
 3. Under Settings > Streams, add a series and its channel or playlist. Test shows which missing
    episodes it finds.
 
-The matching rules are those of Stream Harvestarr. Unlike it, Harvestarr downloads only what you
-pick. For videos that need a login, put a cookies file in `config/cookies`. Only download what you
+4. To download without picking, turn on Automatic for a stream. After each scan, Harvestarr then
+   takes the first match for every monitored episode that is missing and has aired. Check with Test
+   first: a wrong match would be imported as that episode.
+
+It does what Stream Harvestarr does, with the same matching rules. What differs is listed in
+[ADR 7](docs/adr/0007-streaming.md). For videos that need a login, put a cookies file in
+`config/cookies`, or enter a username and password for sites that take one. Only download what you
 are allowed to.
 
 ### Settings
@@ -67,6 +73,8 @@ are allowed to.
 |---|---|---|
 | `HARVESTARR_STAGING_DIR` | empty | Where videos wait for Sonarr. Streams are off without it |
 | `HARVESTARR_STREAM_DOMAINS` | `youtube.com,youtu.be` | Sites that streams may use |
+| `HARVESTARR_IMPORT_SERIES` | empty | If set, only these series are ever imported, whatever the interface says. Such as `tvdb-series:12345`, separated by commas |
+| `HARVESTARR_LOCK_FILE` | empty | An existing file. While another program holds a lock on it, no download or import starts |
 | `HARVESTARR_URL_BASE` | empty | Path when behind a reverse proxy, such as `/harvestarr` |
 | `HARVESTARR_TRUSTED_PROXIES` | `127.0.0.1` | Proxies whose `X-Forwarded-*` headers are believed |
 | `HARVESTARR_SCAN_INTERVAL_MINUTES` | `60` | Time between scans, at least 5 |

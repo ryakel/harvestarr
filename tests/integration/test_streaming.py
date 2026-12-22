@@ -277,9 +277,9 @@ def test_the_whole_way_through_the_api(app):
     assert tested["videos"] == 5
     low_tide = next(row for row in tested["episodes"] if row["title"] == "Low Tide")
     assert low_tide["videos"] == [
-        "Harbor Lights: Low Tide",
-        "Harbor Lights: Low Tide (Part 1/3)",
         "Slow Tide Rising | Coastal Music",  # what "require" is for
+        "Harbor Lights: Low Tide (Part 1/3)",
+        "Harbor Lights: Low Tide",  # the site lists the newest first
     ]
 
     episode = find(app, "Low Tide")
@@ -288,6 +288,11 @@ def test_the_whole_way_through_the_api(app):
     assert created.status_code == 201, created.text
     assert app.post("/api/v1/stream", json=body).status_code == 409
     assert app.get("/api/v1/stream").json() == [created.json()]
+    second = app.post("/api/v1/stream", json=body | {"url": f"{body['url']}/videos"}).json()
+    found = app.get("/api/v1/video", params={"findingId": episode}).json()
+    assert ([v["title"] for v in found["videos"]][0], found["checked"]) == (VIDEO.title, 10)
+    assert len(found["videos"]) == 3  # what both have is shown once
+    assert app.delete(f"/api/v1/stream/{second['id']}").status_code == 204
 
     found = app.get("/api/v1/video", params={"findingId": episode}).json()
     assert ([v["title"] for v in found["videos"]], found["checked"]) == ([VIDEO.title], 5)
@@ -312,6 +317,11 @@ def test_the_whole_way_through_the_api(app):
         {"format": "best["},
         {"cookiesFile": "../harvestarr.db"},
         {"subtitles": ["--exec"]},
+        {"offsetMinutes": -1},
+        {"username": "me"},
+        {"inherit": ["format"]},
+        {"serviceId": 99},
+        {"url": "@demo"},
         {"seriesKey": "tvdb-series:1"},
     ],
 )

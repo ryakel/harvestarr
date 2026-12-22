@@ -20,6 +20,7 @@ class ActionOut(ApiModel):
     status: str
     message: str | None
     requested_at: datetime
+    automatic: bool
 
 
 class SearchIn(ApiModel):

@@ -9,14 +9,19 @@ episodes straight into the library. This brings that into Harvestarr with a safe
 v1.11.0 (`cbbdea8`) decided for made-up titles, recorded by running its own functions, and the port
 must agree. Also kept: lists are read flat and used only if read to the end, collections never
 reach the downloader, YouTube Shorts are skipped, channel search, subtitles with one retry without
-them, cookies, and backing off when a site says to slow down.
+them, cookies, logins, several streams for a series, settings shared by streams (never a login for
+another site), waiting after the air date, playlist order, output format and container, and pacing.
+`stream_harvestarr_services.json` records how the original merged shared settings.
 
 **Changed.**
 
 | Stream Harvestarr | Harvestarr |
 |---|---|
-| Runs on a timer | Starts only when a user picks a video |
-| Takes the first match | Shows every match |
+| Always downloads by itself | Only for streams set to automatic. Otherwise the user picks |
+| Tries a failure again at every run | Waits 1 hour, then 2, 4 and so on, up to 24 |
+| Limited to one series by `STREAM_HARVESTARR_MANAGED_SCOPE` | Limited to any number by `HARVESTARR_IMPORT_SERIES` |
+| `STREAM_HARVESTARR_SCAN_LOCK` holds back scans | `HARVESTARR_LOCK_FILE` holds back downloads and imports. Scans only read |
+| A setting takes effect after a restart | At once, from the interface |
 | Writes into the library | Writes into a staging folder; Sonarr copies from there |
 | Asks for a rescan | Asks for an import, then checks that Sonarr has that file |
 | Any site yt-dlp knows | Only allowed sites, over https. The generic extractor is off |
@@ -34,6 +39,21 @@ them, cookies, and backing off when a site says to slow down.
 
 If Sonarr objects or the outcome is unclear, the video is kept until the user removes it.
 
+**Automatic downloads** are off for every stream until turned on. After a good scan, Harvestarr
+goes through the open findings of those series that are monitored, not excluded and aired, and
+queues the first match. From there it is the same path as above, with every check. Specials count if
+they are monitored. It does not try an episode again if:
+
+- Sonarr declined the video or the outcome is unclear, so there is a kept video to look at
+- the user cancelled it
+
+Removing the entry from the queue lifts that. If a video failed and another stream has the episode
+too, that one goes next. Videos the user picked go before automatic ones. History marks what was
+automatic.
+
+**Slowing down.** When a site says so, everything waits, and longer each time until a download
+works. Three refusals (403) in a row also pause everything, for 15 minutes. Queued downloads wait.
+
 **Why our own checks matter.** According to Sonarr's source, `ManualImport` doesn't repeat Sonarr's
 checks and replaces an existing file. Steps 2 and 4 are therefore ours to do.
 
@@ -45,8 +65,8 @@ vanishes before the import is not mistaken for a success.
 
 - Between the last check and the import, something else could give the episode a file, which
   Sonarr would then replace. Nothing but Sonarr itself could close that gap.
-- One download at a time. A restart ends the current one, and nothing resumes by itself.
-- Not carried over yet: automatic downloads, a site login by username and password, shared settings
-  for several series, waiting some time after the air date, and choosing which end of a playlist to
-  prefer. The last two only matter once downloads are automatic, which needs its own decision.
+- A match by title can be the wrong video. `ffprobe` and Sonarr judge the file, not its content.
+  With automatic on, nobody looks first.
+- One download at a time. A restart ends the current one. Only automatic ones are tried again.
+- Not carried over: reading `config.yml`, which belongs to the migration in Phase 7.
 - Movies are not supported.

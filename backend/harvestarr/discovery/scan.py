@@ -30,10 +30,14 @@ class EmptyLibraryError(UpstreamError):
 
 class Scanner:
     def __init__(
-        self, sessions: sessionmaker[Session], client_factory: ClientFactory = default_client
+        self,
+        sessions: sessionmaker[Session],
+        client_factory: ClientFactory = default_client,
+        scanned: Callable[[int, str], None] = lambda _application_id, _trigger: None,
     ):
         self._sessions = sessions
         self._client_factory = client_factory
+        self.scanned = scanned  # told of each good scan
         self._locks: dict[int, threading.Lock] = {}
         self._guard = threading.Lock()
         self.stopping = threading.Event()
@@ -105,6 +109,7 @@ class Scanner:
                 changes.added,
                 changes.resolved,
             )
+            self.scanned(application_id, trigger)
         except Exception as error:
             if not isinstance(error, UpstreamError):
                 logger.exception("Scan of application %d failed", application_id)

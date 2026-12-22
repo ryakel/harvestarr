@@ -21,6 +21,9 @@ from harvestarr.streaming.site import Video
 class Site:
     """Makes a video of a given length."""
 
+    def paused_for(self):
+        return 0
+
     def __init__(self, seconds):
         self.seconds = seconds
 

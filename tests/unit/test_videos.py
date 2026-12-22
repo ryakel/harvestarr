@@ -2,7 +2,7 @@
 
 import pytest
 
-from harvestarr.database.models import Stream
+from harvestarr.streaming.config import StreamConfig
 from harvestarr.streaming.site import StreamError, Video
 from harvestarr.streaming.videos import Videos, pick
 
@@ -12,7 +12,7 @@ class Site:
         self.lists = lists
         self.asked = []
 
-    def videos(self, url, cookies_file, limit=None):
+    def videos(self, url, access, limit=None):
         self.asked.append((url.rsplit("/", 1)[-1], limit))
         found = self.lists["search" if "query=" in url else "all"]
         if isinstance(found, Exception):
@@ -21,8 +21,7 @@ class Site:
 
 
 def stream(**values):
-    defaults = {"sonarr_replace": "", "site_replace": "", "strict_parts": False}
-    return Stream(url="https://www.youtube.com/@show", **defaults | values)
+    return StreamConfig("https://www.youtube.com/@show", **values)
 
 
 def titles(found):
@@ -74,3 +73,13 @@ def test_rules():
         "Show: 5 - Tide (Part 1)"
     ]
     assert found("Tide", sonarr_match=".*") == []
+
+
+def test_the_order_of_a_list_but_not_of_a_search():
+    site = Site(all=["Tide 3 new", "Tide 3 old"], search=["Tide 3 best", "Tide 3 worst"])
+    videos = Videos(site)
+    assert titles(videos.find(stream(), "Tide 3")) == ["Tide 3 old", "Tide 3 new"]
+    newest = stream(oldest_first=False)
+    assert titles(videos.find(newest, "Tide 3")) == ["Tide 3 new", "Tide 3 old"]
+    searched = stream(channel_search=True)
+    assert titles(videos.find(searched, "Tide 3")) == ["Tide 3 best", "Tide 3 worst"]

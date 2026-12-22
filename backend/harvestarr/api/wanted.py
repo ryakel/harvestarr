@@ -7,6 +7,7 @@ from sqlalchemy import Select, and_, case, exists, false, func, or_, select, tru
 from sqlalchemy.orm import Session
 
 from ..actions import ACTIVE_DOWNLOAD, blocked
+from ..actions import excluded as excluded_now
 from ..core.time import utcnow
 from ..database.models import Application, Download, Exclusion, Finding, MediaGroup, Stream
 from .deps import ApiModel, Db
@@ -78,17 +79,6 @@ class SummaryOut(ApiModel):
     collections: int
 
 
-_group_excluded = exists().where(
-    Exclusion.application_id == Finding.application_id,
-    Exclusion.scope == "group",
-    Exclusion.key == Finding.group_key,
-)
-_item_excluded = exists().where(
-    Exclusion.application_id == Finding.application_id,
-    Exclusion.scope == "item",
-    Exclusion.key == Finding.key,
-)
-_excluded = or_(_item_excluded, _group_excluded)
 _downloading = exists().where(
     Download.finding_id == Finding.id, Download.status.in_(ACTIVE_DOWNLOAD)
 )
@@ -117,18 +107,18 @@ Filter = Literal["wanted", "monitored", "unmonitored", "upcoming", "attention", 
 # What the user can act on: they want it and it is out.
 _wanted = and_(Finding.monitored, Finding.availability == "available")
 FILTERS = {
-    "wanted": and_(~_excluded, _wanted),
-    "monitored": and_(~_excluded, Finding.monitored),
-    "unmonitored": and_(~_excluded, ~Finding.monitored),
-    "upcoming": and_(~_excluded, Finding.availability != "available"),
+    "wanted": and_(~excluded_now, _wanted),
+    "monitored": and_(~excluded_now, Finding.monitored),
+    "unmonitored": and_(~excluded_now, ~Finding.monitored),
+    "upcoming": and_(~excluded_now, Finding.availability != "available"),
     "attention": and_(
-        ~_excluded,
+        ~excluded_now,
         or_(
             Finding.acquisition.in_(("importFailed", "downloadFailed", "unknown")),
             ~Finding.identity_confirmed,
         ),
     ),
-    "excluded": _excluded,
+    "excluded": excluded_now,
     "all": true(),
 }
 
@@ -139,7 +129,7 @@ def _open(kind: str) -> Select:
             Finding,
             Application.name.label("application_name"),
             Application.kind.label("application_kind"),
-            _excluded.label("excluded"),
+            excluded_now.label("excluded"),
             and_(Application.enabled, Application.allow_search).label("allow_search"),
             and_(Application.enabled, Application.allow_import, _has_stream).label("allow_stream"),
             _downloading.label("downloading"),

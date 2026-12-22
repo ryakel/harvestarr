@@ -9,8 +9,10 @@ import pytest
 import yt_dlp
 from yt_dlp.extractor.common import InfoExtractor
 
+from harvestarr.streaming.config import Access
 from harvestarr.streaming.site import (
     DownloadOptions,
+    SiteOptions,
     StoppedError,
     StreamError,
     Video,
@@ -38,6 +40,11 @@ class SiteIE(InfoExtractor):
             return self.playlist_result(self._listed(), video_id)
         if video_id == "limited":
             raise yt_dlp.utils.ExtractorError("HTTP Error 429: Too Many Requests", expected=True)
+        if video_id == "forbidden":
+            raise yt_dlp.utils.ExtractorError("HTTP Error 403: Forbidden", expected=True)
+        if video_id == "leaky":
+            login = " ".join(self._get_login_info())
+            raise yt_dlp.utils.ExtractorError(f"Bad login: {login}", expected=True)
         formats = [{"format_id": "1", "url": self.media, "ext": "mp4", "width": 320, "height": 180}]
         info = {"id": video_id, "title": "One", "duration": 2, "formats": formats}
         return info | {"webpage_url": url} | self.extra
@@ -108,19 +115,24 @@ def test_only_single_videos_on_allowed_sites_are_listed(site, monkeypatch):
         entry("https://elsewhere.example/watch?v=c", "Another site"),
         entry(f"{PAGE}d", None),
     )
-    assert site.videos(LIST, None) == [Video(f"{PAGE}a", "First", 61), Video(f"{PAGE}d", "", None)]
-    assert len(site.videos(LIST, None, limit=1)) == 1
+    assert site.videos(LIST, Access()) == [
+        Video(f"{PAGE}a", "First", 61),
+        Video(f"{PAGE}d", "", None),
+    ]
+    assert len(site.videos(LIST, Access(), limit=1)) == 1
 
 
 def test_a_list_that_breaks_off_is_an_error(site, monkeypatch):
     listed(monkeypatch, entry(f"{PAGE}a"), ValueError("page 2 is gone"))
     with pytest.raises(StreamError, match="page 2"):
-        site.videos(LIST, None)
+        site.videos(LIST, Access())
 
 
 def test_the_generic_extractor_is_off(site):
     with pytest.raises(StreamError, match="No suitable extractor"):
-        site.videos("http://127.0.0.1:1/video.mp4", None)
+        site.videos("https://videos.example/video.mp4", Access())
+    with pytest.raises(StreamError, match="https"):
+        site.videos("http://127.0.0.1:1/video.mp4", Access())
 
 
 def test_a_video_is_saved_whole(site, media, folder):
@@ -154,16 +166,67 @@ def test_other_things_are_not_saved(site, media, folder, monkeypatch, url, extra
     assert list(folder.iterdir()) == []
 
 
-def test_it_backs_off_when_told_to_slow_down(site, clock, monkeypatch):
+def fails(site, video, message):
+    with pytest.raises(StreamError, match=message):
+        site.videos(f"{PAGE}{video}", Access())
+
+
+def test_it_backs_off_when_told_to_slow_down(site, clock, monkeypatch, media, folder):
     listed(monkeypatch, entry(f"{PAGE}a"))
-    limited = f"{PAGE}limited"
     for minutes in (15, 30, 60, 60):
-        with pytest.raises(StreamError, match="429"):
-            site.videos(limited, None)
-        with pytest.raises(StreamError, match=f"Try again in {minutes}|{minutes + 1} minutes"):
-            site.videos(LIST, None)
+        fails(site, "limited", "429")
+        assert site.paused_for() == minutes * 60
+        fails(site, "a", f"Try again in {minutes}|{minutes + 1} minutes")
         clock[0] += minutes * 60
-    assert site.videos(LIST, None)
+    # Reading a list proves little. Only a download that works ends the growing.
+    assert site.videos(LIST, Access())
+    fails(site, "limited", "429")
+    assert site.paused_for() == 3600
+    clock[0] += 3600
+    site.download(f"{PAGE}a", folder, DownloadOptions(), lambda _: None)
+    fails(site, "limited", "429")
+    assert site.paused_for() == 900
+
+
+@pytest.mark.parametrize(
+    ("options", "pauses"),
+    [
+        (SiteOptions(rate_limit_sleep=100, backoff_multiplier=3, backoff_max=500), [100, 300, 500]),
+        (SiteOptions(rate_limit_sleep=100, exponential_backoff=False), [100, 100, 100]),
+        (SiteOptions(rate_limit_sleep=0), [0, 0, 0]),
+    ],
+)
+def test_the_pause_can_be_changed(site, clock, options, pauses):
+    site._site_options = lambda: options
+    for pause in pauses:
+        fails(site, "limited", "429")
+        assert site.paused_for() == pause
+        clock[0] += pause
+
+
+def test_three_refusals_in_a_row_pause_everything(site, media):
+    for video in ("forbidden", "forbidden", "a", "forbidden", "forbidden"):
+        if video == "a":
+            site.videos(f"{PAGE}a", Access())
+        else:
+            fails(site, video, "403")
+    assert site.paused_for() == 0
+    fails(site, "forbidden", "403")
+    assert site.paused_for() == 900
+
+
+def test_options_reach_yt_dlp_and_logins_stay_out_of_messages(site):
+    site._site_options = lambda: SiteOptions(sleep_requests=3)
+    access = Access(username="harbor-user", password="hunter2-secret")
+    options = site._options(access)
+    assert options["sleep_interval_requests"] == 3
+    assert (options["username"], options["password"]) == ("harbor-user", "hunter2-secret")
+    assert "username" not in site._options(Access(username="alone"))
+    assert "hunter2" not in repr(access) + repr(DownloadOptions(access=access))
+    with pytest.raises(StreamError) as caught:
+        site.videos(f"{PAGE}leaky", access)
+    assert "hunter2" not in str(caught.value)
+    assert "harbor-user" not in str(caught.value)
 
 
 def test_failed_subtitles_do_not_cost_the_video(site, media, folder, monkeypatch):
@@ -180,11 +243,11 @@ def test_cookies_come_from_their_folder_and_are_not_written_back(site, tmp_path,
     (tmp_path / "cookies" / "mine.txt").write_text(text)
     (tmp_path / "outside.txt").write_text(text)
     (tmp_path / "cookies" / "link.txt").symlink_to(tmp_path / "outside.txt")
-    assert site.videos(LIST, "mine.txt")
+    assert site.videos(LIST, Access("mine.txt"))
     assert (tmp_path / "cookies" / "mine.txt").read_text() == text
     for name in ("../outside.txt", "link.txt", "none.txt"):
         with pytest.raises(StreamError, match="cookies"):
-            site.videos(LIST, name)
+            site.videos(LIST, Access(name))
 
 
 @pytest.mark.parametrize(

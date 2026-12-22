@@ -1,67 +1,45 @@
-import re
-from typing import Annotated
+from datetime import datetime
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import AfterValidator, Field, model_validator
+from pydantic import Field
 from sqlalchemy import select
 
 from ..core.time import utcnow
-from ..database.models import Application, Finding, MediaGroup, Stream
-from ..streaming.site import StreamError, check_format, check_url
+from ..database.models import Application, Finding, MediaGroup, Stream, StreamService
+from ..streaming.config import GROUPS, full_url, resolve
+from ..streaming.site import StreamError
 from ..streaming.videos import pick
 from .deps import ApiModel, Config, Db, not_in_demo
+from .stream_settings import SettingsIn, Text, checked, find_service, password_for
 
 router = APIRouter(prefix="/stream", tags=["streams"])
 
 
-def _pattern(text: str) -> str:
-    try:
-        re.compile(text)
-    except re.error as error:
-        raise ValueError(f"Not a valid pattern: {error}") from error
-    return text
-
-
-Text = Annotated[str, Field(max_length=500)]
-Pattern = Annotated[Text, AfterValidator(_pattern)]
-
-
-class StreamIn(ApiModel):
+class StreamIn(SettingsIn):
     application_id: int
     series_key: str
-    url: Text
+    service_id: int | None = None
+    # Names of the settings groups that come from the service.
+    inherit: Annotated[list[Literal[*GROUPS]], Field(max_length=len(GROUPS))] = []
+    url: Text = ""  # with a service, it can be relative or empty
     enabled: bool = True
-    channel_search: bool = False
-    sonarr_match: Pattern | None = None
-    sonarr_replace: Text = ""
-    site_match: Pattern | None = None
-    site_replace: Text = ""
-    require: Pattern | None = None
-    strict_parts: bool = False
-    format: Annotated[Text, AfterValidator(check_format)] | None = None
-    subtitles: Annotated[
-        list[Annotated[str, Field(pattern=r"^[A-Za-z][\w.*-]{0,30}$")]], Field(max_length=20)
-    ] = []
-    auto_subtitles: bool = False
-    cookies_file: Annotated[str, Field(pattern=r"^\w[\w.-]{0,99}$")] | None = None
+    automatic: bool = False
 
-    @model_validator(mode="after")
-    def _replacements(self):
-        for match, replacement in (
-            (self.sonarr_match, self.sonarr_replace),
-            (self.site_match, self.site_replace),
-        ):
-            try:
-                re.sub(match or "", replacement, "")
-            except (re.error, IndexError) as error:
-                raise ValueError(f"Not a valid replacement: {error}") from error
-        return self
+
+class TestIn(StreamIn):
+    id: int | None = None  # to test with the stored password
 
 
 class StreamOut(StreamIn):
     id: int
     application_name: str
     series_title: str
+    full_url: str
+    password: None = None
+    has_password: bool
+    checked_at: datetime | None
+    last_error: str | None
 
 
 class SeriesOut(ApiModel):
@@ -104,41 +82,71 @@ def _series(db: Db, body: StreamIn) -> MediaGroup:
     return series
 
 
-def _apply(db: Db, config: Config, stream: Stream, body: StreamIn) -> Stream:
-    try:
-        check_url(body.url, config.stream_domain_list)
-    except ValueError as error:
-        raise HTTPException(400, str(error)) from error
-    stream.series_title = _series(db, body).title
-    for name, value in body.model_dump().items():
-        setattr(stream, name, value.strip() if name == "url" else value)
-    return stream
+def _apply(
+    db: Db, config: Config, stream: Stream, body: StreamIn, stored: Stream | None
+) -> StreamService | None:
+    service = find_service(db, body.service_id) if body.service_id else None
+    if service is None and body.inherit:
+        raise HTTPException(400, "Choose the shared settings to use")
+    body.url = body.url.strip()
+    url = checked(full_url(body.url, service.url if service else None), config)
+    title = _series(db, body).title
+    old_url = ""
+    if stored is not None:
+        old = db.get(StreamService, stored.service_id) if stored.service_id else None
+        old_url = full_url(stored.url, old.url if old else None)
+    if "login" in body.inherit:
+        body.username = None
+    password = password_for(stored, body, old_url, url)
+    for name, value in body.model_dump(exclude={"id"}).items():
+        setattr(stream, name, value)
+    stream.password, stream.series_title, stream.last_error = password, title, None
+    return service
 
 
-def _out(stream: Stream, application_name: str) -> StreamOut:
+def _out(stream: Stream, application_name: str, service: StreamService | None) -> StreamOut:
     values = {column.name: getattr(stream, column.name) for column in Stream.__table__.columns}
-    return StreamOut(**values, application_name=application_name)
-
-
-def _save(db: Db, stream: Stream) -> StreamOut:
-    other = db.scalar(
-        select(Stream.id).where(
-            Stream.application_id == stream.application_id, Stream.series_key == stream.series_key
-        )
+    has_password = values.pop("password") is not None
+    return StreamOut(
+        **values,
+        application_name=application_name,
+        full_url=full_url(stream.url, service.url if service else None),
+        has_password=has_password,
     )
-    if other not in (None, stream.id):
-        raise HTTPException(409, f"{stream.series_title} already has a stream")
+
+
+def _save(
+    request: Request, db: Db, config: Config, stream: Stream, body: StreamIn, stored: Stream | None
+) -> StreamOut:
+    with db.no_autoflush:
+        service = _apply(db, config, stream, body, stored)
+        twin = db.scalar(
+            select(Stream.id).where(
+                Stream.application_id == stream.application_id,
+                Stream.series_key == stream.series_key,
+                Stream.url == stream.url,
+                Stream.service_id.is_not_distinct_from(stream.service_id),
+                Stream.id.is_distinct_from(stream.id),
+            )
+        )
+    if twin is not None:
+        raise HTTPException(409, f"{stream.series_title} already has this stream")
     db.add(stream)
     db.commit()
-    return _out(stream, db.get(Application, stream.application_id).name)
+    if stream.enabled and stream.automatic:
+        request.app.state.automatic.request(stream.application_id)
+    return _out(stream, db.get(Application, stream.application_id).name, service)
 
 
 @router.get("")
 def list_streams(db: Db) -> list[StreamOut]:
     rows = db.execute(
-        select(Stream, Application.name).join(Application).order_by(Stream.series_title, Stream.id)
+        select(Stream, Application.name, StreamService)
+        .join(Application, Stream.application_id == Application.id)
+        .outerjoin(StreamService, Stream.service_id == StreamService.id)
+        .order_by(Stream.series_title, Stream.id)
     )
-    return [_out(stream, name) for stream, name in rows]
+    return [_out(stream, name, service) for stream, name, service in rows]
 
 
 @router.get("/series")
@@ -161,16 +169,14 @@ def list_series(db: Db) -> list[SeriesOut]:
 
 
 @router.post("", status_code=201, dependencies=[Depends(not_in_demo)])
-def create(body: StreamIn, db: Db, config: Config) -> StreamOut:
-    with db.no_autoflush:
-        return _save(db, _apply(db, config, Stream(), body))
+def create(body: StreamIn, request: Request, db: Db, config: Config) -> StreamOut:
+    return _save(request, db, config, Stream(), body, None)
 
 
 @router.put("/{stream_id}", dependencies=[Depends(not_in_demo)])
-def update(stream_id: int, body: StreamIn, db: Db, config: Config) -> StreamOut:
+def update(stream_id: int, body: StreamIn, request: Request, db: Db, config: Config) -> StreamOut:
     stream = _find(db, stream_id)
-    with db.no_autoflush:
-        return _save(db, _apply(db, config, stream, body))
+    return _save(request, db, config, stream, body, stream)
 
 
 @router.delete("/{stream_id}", status_code=204, dependencies=[Depends(not_in_demo)])
@@ -180,9 +186,11 @@ def delete(stream_id: int, db: Db) -> None:
 
 
 @router.post("/test")
-def test(body: StreamIn, request: Request, db: Db, config: Config) -> TestOut:
+def test(body: TestIn, request: Request, db: Db, config: Config) -> TestOut:
     """Read the videos, and show which missing episodes these rules would find among them."""
-    stream = _apply(db, config, Stream(), body)
+    stream = Stream()
+    stored = _find(db, body.id) if body.id is not None else None
+    stream = resolve(stream, _apply(db, config, stream, body, stored))
     missing = db.execute(
         select(Finding.season, Finding.episode, Finding.title)
         .where(

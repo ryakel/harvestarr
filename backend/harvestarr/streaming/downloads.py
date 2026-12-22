@@ -1,27 +1,38 @@
-"""Download a video the user picked, check it, and have Sonarr import it.
+"""Download a video, check it, and have Sonarr import it.
 
 One at a time, in one background thread. Nothing is retried by itself.
 """
 
+import fcntl
 import json
 import logging
+import os
 import random
 import secrets
 import shutil
+import stat
 import subprocess
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Protocol
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from ..actions import ACTIVE_DOWNLOAD, Searcher, item_name
 from ..core.redaction import redact
 from ..core.time import utcnow
-from ..database.models import Application, Download, Finding, Stream
+from ..database.models import (
+    Application,
+    Download,
+    Finding,
+    Stream,
+    StreamOptions,
+    StreamService,
+)
 from ..integrations.client import UpstreamError
 from ..integrations.imports import can_see, command_done, has_our_file, join, review
 from ..integrations.search import (
@@ -30,10 +41,11 @@ from ..integrations.search import (
     open_for_search,
     search_running,
 )
+from .config import StreamConfig, resolve
 from .site import DownloadOptions, StoppedError, StreamError, Video, file_name
 
 logger = logging.getLogger(__name__)
-VIDEO_TYPES = (".mkv", ".mp4", ".webm")
+VIDEO_TYPES = (".mkv", ".mp4", ".webm", ".avi", ".flv", ".mov")
 IMPORT_SECONDS = 1800
 
 
@@ -42,6 +54,8 @@ class RefusedError(Exception):
 
 
 class Downloading(Protocol):
+    def paused_for(self) -> float: ...
+
     def download(
         self,
         url: str,
@@ -93,6 +107,7 @@ class Downloader:
         ),
         pause: tuple[float, float] = (5, 30),
         poll: float = 1,
+        lock_file: Path | None = None,
     ):
         self._sessions = sessions
         self._searcher = searcher
@@ -102,6 +117,7 @@ class Downloader:
         self._client_factory = client_factory
         self._pause = pause
         self._poll = poll
+        self._lock_file = lock_file
         self._stopping = threading.Event()
         self._wake = threading.Event()
         self._lock = threading.Lock()
@@ -112,7 +128,14 @@ class Downloader:
 
     # For the API
 
-    def start(self, finding_id: int, stream_id: int, video: Video) -> Download:
+    def start(
+        self,
+        finding_id: int,
+        stream_id: int,
+        video: Video,
+        automatic: bool = False,
+        attempts: int = 1,
+    ) -> Download:
         with self._searcher.lock:
             with self._sessions() as session:
                 finding, application = self._load(session, finding_id)
@@ -129,17 +152,22 @@ class Downloader:
                 title=item_name(finding),
                 video_title=video.title,
                 url=video.url,
-                options={
-                    "format": stream.format,
-                    "subtitles": stream.subtitles,
-                    "auto_subtitles": stream.auto_subtitles,
-                    "cookies_file": stream.cookies_file,
-                },
+                stream_id=stream.id,
+                automatic=automatic,
+                attempts=attempts,
                 folder=f"harvestarr-{secrets.token_hex(8)}",
                 status="queued",
                 created_at=utcnow(),
             )
             with self._sessions.begin() as session:
+                # This attempt takes the place of earlier ones that left nothing behind.
+                session.execute(
+                    delete(Download).where(
+                        Download.finding_id == finding.id,
+                        Download.status.in_(("failed", "interrupted", "cancelled")),
+                        ~Download.kept,
+                    )
+                )
                 session.add(row)
         self._wake.set()
         return row
@@ -193,6 +221,7 @@ class Downloader:
             for row in session.scalars(select(Download).where(Download.status == "importing")):
                 row.status, row.finished_at = "unknown", utcnow()
                 row.message = "Harvestarr stopped during the import. See whether Sonarr has it"
+                row.kept = True
 
     def run(self) -> None:
         self._thread.start()
@@ -211,24 +240,56 @@ class Downloader:
         while not self._stopping.is_set():
             self._wake.clear()
             try:
-                worked = self.work()
+                with self._turn() as mine:
+                    worked = mine and self.work()
             except Exception:
                 logger.exception("Download pass failed; trying again shortly")
                 worked = False
             if worked:
-                self._stopping.wait(random.uniform(*self._pause))  # noqa: S311
+                self._stopping.wait(random.uniform(*self._pause) + self._delay())  # noqa: S311
             else:
                 self._wake.wait(timeout=60)
+
+    def _delay(self) -> int:
+        with self._sessions() as session:
+            return session.scalar(select(StreamOptions.download_delay)) or 0
+
+    @contextmanager
+    def _turn(self) -> Iterator[bool]:
+        """Hold the deployment's lock, if there is one. Yield whether we may work."""
+        if self._lock_file is None:
+            yield True
+            return
+        handle = os.open(self._lock_file, os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK)
+        try:
+            if not stat.S_ISREG(os.fstat(handle).st_mode):
+                raise OSError(f"{self._lock_file} is not a regular file")
+            while True:
+                try:
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if self._stopping.wait(1):
+                        yield False
+                        return
+            yield True
+        finally:
+            os.close(handle)
 
     # The work
 
     def work(self) -> bool:
-        """Handle the oldest queued download. Return whether there was one."""
+        """Handle the next queued download. Return whether there was one.
+
+        What the user picked goes first. While a site wants to be left alone, all of them wait.
+        """
+        if self._site.paused_for():
+            return False
         with self._sessions() as session:
             download_id = session.scalar(
                 select(Download.id)
                 .where(Download.status == "queued")
-                .order_by(Download.id)
+                .order_by(Download.automatic, Download.id)
                 .limit(1)
             )
         if download_id is None or not self._claim(download_id):
@@ -248,7 +309,7 @@ class Downloader:
             status, message = "failed", f"{type(error).__name__}: {error}"
         if not keep:
             self._delete_folder(row.folder)
-        self._set(download_id, status, message)
+        self._set(download_id, status, message, keep)
         with self._lock:
             self._current = None
             self._cancelled.discard(download_id)
@@ -279,6 +340,7 @@ class Downloader:
         """Return the status, a message, and whether to keep the video."""
         with self._sessions() as session:
             finding, application = self._load(session, row.finding_id)
+            stream = self._stream(session, row.stream_id)
         name = file_name(
             f"{finding.group_title} - S{finding.season:02}E{finding.episode:02} - {finding.title}"
         )
@@ -299,7 +361,7 @@ class Downloader:
         expected = self._site.download(
             row.url,
             folder,
-            DownloadOptions(**row.options | {"subtitles": tuple(row.options["subtitles"])}),
+            DownloadOptions(stream.format, stream.subtitles, stream.auto_subtitles, stream.access),
             self._on_progress,
         )
         self._on_progress(1)
@@ -323,6 +385,7 @@ class Downloader:
                 lambda: self._import(client, application, finding, file, size),
                 "import",
                 row.video_title,
+                row.automatic,
             )
         if action.status == "sent":
             self._imported(application.id)
@@ -336,6 +399,8 @@ class Downloader:
             fresh = session.get(Application, application.id)
             if fresh is None or not fresh.enabled or not fresh.allow_import:
                 raise RefusedError(f"Imports are turned off for {application.name}")
+        if reason := self._searcher.out_of_scope(finding):
+            raise RefusedError(reason)
         queue = open_for_search(client, application.kind)
         if reason := self._searcher.live_refusal(client, application, finding, queue):
             raise RefusedError(reason)
@@ -390,10 +455,21 @@ class Downloader:
             raise RefusedError("This item no longer exists")
         return row[0], row[1]
 
-    def _set(self, download_id: int, status: str, message: str | None) -> None:
+    @staticmethod
+    def _stream(session: Session, stream_id: int | None) -> StreamConfig:
+        row = session.execute(
+            select(Stream, StreamService)
+            .outerjoin(StreamService, Stream.service_id == StreamService.id)
+            .where(Stream.id == stream_id, Stream.enabled)
+        ).first()
+        if row is None:
+            raise RefusedError("This stream has been removed or turned off")
+        return resolve(row[0], row[1])
+
+    def _set(self, download_id: int, status: str, message: str | None, kept: bool = False) -> None:
         with self._sessions.begin() as session:
             row = session.get(Download, download_id)
-            row.status = status
+            row.status, row.kept = status, kept
             row.message = redact(message) if message else None
             row.finished_at = None if status in ACTIVE_DOWNLOAD else utcnow()
 

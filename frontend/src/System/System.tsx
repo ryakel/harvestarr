@@ -153,7 +153,7 @@ export function Events() {
   const columns: Column<ScanEvent>[] = [
     { key: 'time', title: 'Time', render: (row) => new Date(row.startedAt).toLocaleString() },
     { key: 'app', title: 'Application', render: (row) => row.applicationName },
-    { key: 'trigger', title: 'Trigger', render: (row) => (row.trigger === 'manual' ? 'Manual' : 'Scheduled') },
+    { key: 'trigger', title: 'Trigger', render: (row) => ({ manual: 'Manual', import: 'After Import' })[row.trigger] ?? 'Scheduled' },
     {
       key: 'status',
       title: 'Result',

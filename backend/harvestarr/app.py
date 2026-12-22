@@ -19,6 +19,7 @@ from .api import (
     downloads,
     releases,
     sources,
+    stream_settings,
     streams,
     system,
     videos,
@@ -33,6 +34,7 @@ from .database.session import make_engine, make_sessions, migrate
 from .discovery.scan import Scanner
 from .releases import Offers
 from .scheduler import Scheduler
+from .streaming.automatic import Automatic
 from .streaming.demo import DemoSite
 from .streaming.downloads import Downloader
 from .streaming.site import YtDlp
@@ -42,11 +44,12 @@ logger = logging.getLogger(__name__)
 DEFAULT_STATIC = Path(__file__).parents[2] / "frontend" / "dist"
 
 
-def _yt_dlp(settings: Settings) -> YtDlp:
+def _yt_dlp(settings: Settings, sessions) -> YtDlp:
     return YtDlp(
         settings.stream_domain_list,
         settings.config_dir / "cookies",
         settings.config_dir / "cache",
+        site_options=lambda: stream_settings.site_options(sessions),
     )
 
 
@@ -103,27 +106,40 @@ def create_app(settings: Settings | None = None, site=None) -> FastAPI:
             _seed_demo(sessions, settings)
         scanner = Scanner(sessions)
         scanner.recover_interrupted()
-        searcher = Searcher(sessions)
+        searcher = Searcher(sessions, import_series=settings.import_series_set)
         searcher.recover_interrupted()
         scheduler = Scheduler(sessions, scanner, timedelta(minutes=settings.scan_interval_minutes))
         app.state.engine = engine
         app.state.sessions = sessions
         app.state.scheduler = scheduler
         app.state.searcher = searcher
-        streaming = site or (DemoSite() if settings.demo else _yt_dlp(settings))
+        streaming = site or (DemoSite() if settings.demo else _yt_dlp(settings, sessions))
         app.state.videos = Videos(streaming)
         downloader = Downloader(
             sessions,
             searcher,
             streaming,
             settings.staging_dir,
-            imported=lambda application_id: scheduler.request([application_id]),
+            imported=lambda application_id: scheduler.request([application_id], trigger="import"),
+            lock_file=settings.lock_file,
         )
         downloader.recover_interrupted()
         app.state.downloader = downloader
+        automatic = Automatic(sessions, app.state.videos, downloader)
+        app.state.automatic = automatic
+        app.state.site = streaming
+
+        def scanned(application_id: int, trigger: str) -> None:
+            # An import only confirms what we did. Checking after each would repeat the searches.
+            if trigger != "import":
+                automatic.request(application_id)
+
+        scanner.scanned = scanned
         scheduler.start()
         downloader.run()
+        automatic.run()
         yield
+        automatic.stop()
         downloader.stop()
         scheduler.stop()
         engine.dispose()
@@ -150,6 +166,7 @@ def create_app(settings: Settings | None = None, site=None) -> FastAPI:
     protected.include_router(actions.router)
     protected.include_router(sources.router)
     protected.include_router(releases.router)
+    protected.include_router(stream_settings.router)
     protected.include_router(streams.router)
     protected.include_router(videos.router)
     protected.include_router(downloads.router)

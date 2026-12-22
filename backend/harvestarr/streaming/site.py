@@ -15,13 +15,14 @@ import yt_dlp
 from yt_dlp.utils import DownloadCancelled
 
 from ..core.redaction import redact
+from .config import Access
 from .matching import is_short, is_single_video, page_url, videos_url
 
 logger = logging.getLogger(__name__)
-DEFAULT_FORMAT = "bestvideo[width<=1920]+bestaudio/best[width<=1920]"
 _RATE_LIMIT = ("http error 429", "429 too many requests", "rate-limited", "rate limit")
 _SUBTITLES_FAILED = "Unable to download video subtitles for"
-_FIRST_PAUSE, _LONGEST_PAUSE = 900, 3600
+_FORBIDDEN = ("http error 403", "403 forbidden")
+_FORBIDDEN_LIMIT, _FORBIDDEN_PAUSE = 3, 900
 
 
 class StreamError(Exception):
@@ -40,11 +41,24 @@ class Video:
 
 
 @dataclass(frozen=True)
+class SiteOptions:
+    """How to treat every site. The same fields as the StreamOptions row."""
+
+    default_format: str = "bestvideo[width<=1920]+bestaudio/best[width<=1920]"
+    container: str = "mkv"
+    sleep_requests: int = 0
+    rate_limit_sleep: int = 900
+    exponential_backoff: bool = True
+    backoff_multiplier: float = 2.0
+    backoff_max: int = 3600
+
+
+@dataclass(frozen=True)
 class DownloadOptions:
     format: str | None = None
     subtitles: tuple[str, ...] = ()
     auto_subtitles: bool = False
-    cookies_file: str | None = None
+    access: Access = Access()
 
 
 def check_url(url: str, domains: list[str]) -> str:
@@ -70,15 +84,26 @@ def check_format(text: str) -> str:
     return text
 
 
+def _clean(message: object, access: Access) -> str:
+    text = redact(message)
+    for secret in (access.password, access.username):
+        if secret:
+            text = text.replace(secret, "***")
+    return text
+
+
 class _Log:
     """yt-dlp's output. Its details can hold signed addresses, so only problems are kept."""
+
+    def __init__(self, access: Access):
+        self._access = access
 
     def debug(self, message: str) -> None: ...
 
     info = debug
 
     def warning(self, message: str) -> None:
-        logger.info("yt-dlp: %s", redact(message))
+        logger.info("yt-dlp: %s", _clean(message, self._access))
 
     error = warning
 
@@ -90,6 +115,7 @@ class YtDlp:
         cookies_dir: Path,
         cache_dir: Path,
         clock: Callable[[], float] = time.monotonic,
+        site_options: Callable[[], SiteOptions] = SiteOptions,
     ):
         self._domains = domains
         self._cookies_dir = cookies_dir
@@ -97,20 +123,28 @@ class YtDlp:
         self._clock = clock
         self._lock = threading.Lock()
         self._paused_until = 0.0
-        self._pause = _FIRST_PAUSE
+        self._site_options = site_options
+        self._limited = 0  # times in a row that a site said to slow down
+        self._forbidden = 0  # refusals in a row
 
-    def videos(self, url: str, cookies_file: str | None, limit: int | None = None) -> list[Video]:
+    def paused_for(self) -> float:
+        """Seconds until the sites may be asked anything again."""
+        with self._lock:
+            return max(0.0, self._paused_until - self._clock())
+
+    def videos(self, url: str, access: Access, limit: int | None = None) -> list[Video]:
         """List what a page offers, without opening each video.
 
         Raises unless the list was read to its end. A half-read playlist looks just like one
         that lacks an episode.
         """
-        options = self._options(cookies_file) | {
+        self._check(url)
+        options = self._options(access) | {
             "extract_flat": "in_playlist",  # else yt-dlp walks every playlist of a channel
             "lazy_playlist": True,
             "extractor_args": {"youtube": {"raise_incomplete_data": ["true"]}},
         }
-        return self._ask(lambda: self._read(options, videos_url(url), limit))
+        return self._ask(lambda: self._read(options, videos_url(url), limit), access)
 
     def download(
         self,
@@ -120,6 +154,8 @@ class YtDlp:
         progress: Callable[[float], None],
     ) -> float | None:
         """Save one video in an empty folder. Return how long the site says it is."""
+        self._check(url)
+        site = self._site_options()
         refusals = []
 
         def accept(info: dict, *, incomplete: bool = False) -> str | None:
@@ -139,9 +175,9 @@ class YtDlp:
             total = status.get("total_bytes") or status.get("total_bytes_estimate")
             progress((status.get("downloaded_bytes") or 0) / total if total else 0)
 
-        settings = self._options(options.cookies_file) | {
-            "format": options.format or DEFAULT_FORMAT,
-            "merge_output_format": "mkv",
+        settings = self._options(options.access) | {
+            "format": options.format or site.default_format,
+            "merge_output_format": site.container,
             "outtmpl": str(folder / "download").replace("%", "%%") + ".%(ext)s",
             "noplaylist": True,
             "playlistend": 1,
@@ -176,18 +212,26 @@ class YtDlp:
                 logger.info("Subtitles failed; downloading without them")
                 return run({})
 
-        info = self._ask(attempt)
+        info = self._ask(attempt, options.access)
+        with self._lock:
+            self._limited = 0
         if refusals:
             raise StreamError(refusals[0])
         if info is None or info.get("entries") is not None:
             raise StreamError("This is not a single video")
         return info.get("duration")
 
-    def _options(self, cookies_file: str | None) -> dict:
+    def _check(self, url: str) -> None:
+        try:
+            check_url(url, self._domains)  # the list of sites may be shorter than it was
+        except ValueError as error:
+            raise StreamError(str(error)) from error
+
+    def _options(self, access: Access) -> dict:
         options = {
             "quiet": True,
             "color": "never",
-            "logger": _Log(),
+            "logger": _Log(access),
             "ignoreerrors": False,
             "socket_timeout": 30,
             "cachedir": str(self._cache_dir),
@@ -195,9 +239,13 @@ class YtDlp:
             # The generic extractor opens any address. Without it, only known sites work.
             "allowed_extractors": ["default", "-generic"],
         }
-        if cookies_file:
+        if seconds := self._site_options().sleep_requests:
+            options["sleep_interval_requests"] = seconds
+        if access.username and access.password:
+            options |= {"username": access.username, "password": access.password}
+        if access.cookies_file:
             # From memory, because yt-dlp writes cookie files back, and two of these can overlap.
-            options["cookiefile"] = io.StringIO(self._cookies(cookies_file))
+            options["cookiefile"] = io.StringIO(self._cookies(access.cookies_file))
         return options
 
     def _cookies(self, name: str) -> str:
@@ -212,11 +260,9 @@ class YtDlp:
     def _open(self, options: dict) -> yt_dlp.YoutubeDL:
         return yt_dlp.YoutubeDL(options)
 
-    def _ask[T](self, question: Callable[[], T]) -> T:
+    def _ask[T](self, question: Callable[[], T], access: Access) -> T:
         """Run one request, and leave the sites alone for a while if one says to slow down."""
-        with self._lock:
-            wait = self._paused_until - self._clock()
-        if wait > 0:
+        if wait := self.paused_for():
             raise StreamError(
                 f"The site asked us to slow down. Try again in {int(wait // 60) + 1} minutes"
             )
@@ -226,15 +272,30 @@ class YtDlp:
             raise
         # Extractors fail in many ways, and none of them may look like an empty playlist.
         except Exception as error:
-            message = redact(error).removeprefix("ERROR: ")
-            if any(marker in message.lower() for marker in _RATE_LIMIT):
-                with self._lock:
-                    self._paused_until = self._clock() + self._pause
-                    self._pause = min(self._pause * 2, _LONGEST_PAUSE)
+            message = _clean(error, access).removeprefix("ERROR: ")
+            self._slow_down(message.lower())
             raise StreamError(message or type(error).__name__) from error
         with self._lock:
-            self._pause = _FIRST_PAUSE
+            self._forbidden = 0
         return answer
+
+    def _slow_down(self, message: str) -> None:
+        site = self._site_options()
+        with self._lock:
+            self._forbidden = (
+                self._forbidden + 1 if any(marker in message for marker in _FORBIDDEN) else 0
+            )
+            pause = 0.0
+            if any(marker in message for marker in _RATE_LIMIT):
+                pause = site.rate_limit_sleep
+                if site.exponential_backoff:
+                    pause *= site.backoff_multiplier ** min(self._limited, 50)
+                pause = min(pause, site.backoff_max)
+                self._limited += 1
+            elif self._forbidden >= _FORBIDDEN_LIMIT:
+                pause, self._forbidden = _FORBIDDEN_PAUSE, 0
+            if pause:
+                self._paused_until = self._clock() + pause
 
     def _read(self, options: dict, url: str, limit: int | None) -> list[Video]:
         with self._open(options) as ydl:

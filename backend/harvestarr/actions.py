@@ -1,16 +1,19 @@
-"""Actions a user asks for: rechecked first, never automatic, always recorded."""
+"""What Harvestarr asks of an application: rechecked first, always recorded.
+
+A user starts each one, except for imports from a stream they set to automatic.
+"""
 
 import logging
 import threading
 from collections.abc import Callable
 from datetime import timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import exists, or_, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from .core.redaction import redact
 from .core.time import utcnow
-from .database.models import Action, Application, Download, Finding
+from .database.models import Action, Application, Download, Exclusion, Finding
 from .integrations.arr import ACQUISITION_TEXT
 from .integrations.client import UpstreamError
 from .integrations.releases import Release, identify
@@ -26,6 +29,19 @@ logger = logging.getLogger(__name__)
 # A search takes a while to show up in the queue. Until then only we know about it.
 COOLDOWN = timedelta(minutes=10)
 ACTIVE_DOWNLOAD = ("queued", "downloading", "importing")
+
+
+_group_excluded = exists().where(
+    Exclusion.application_id == Finding.application_id,
+    Exclusion.scope == "group",
+    Exclusion.key == Finding.group_key,
+)
+_item_excluded = exists().where(
+    Exclusion.application_id == Finding.application_id,
+    Exclusion.scope == "item",
+    Exclusion.key == Finding.key,
+)
+excluded = or_(_item_excluded, _group_excluded)
 
 
 def blocked(finding: Finding) -> str | None:
@@ -57,8 +73,10 @@ class Searcher:
         client_factory: Callable[[Application], SearchClient] = (
             lambda app: SearchClient(app.base_url, app.api_key)
         ),
+        import_series: frozenset[str] = frozenset(),
     ):
         self._sessions = sessions
+        self._import_series = import_series
         self._client_factory = client_factory
         self.lock = threading.Lock()  # one at a time, so two clicks can't both pass the checks
 
@@ -154,12 +172,20 @@ class Searcher:
                 actions.append(self._search_one(client, application, finding, queue))
         return actions
 
+    def out_of_scope(self, finding: Finding) -> str | None:
+        """The administrator's limit on imports. Nothing in the interface can widen it."""
+        if self._import_series and finding.group_key not in self._import_series:
+            return "HARVESTARR_IMPORT_SERIES does not include this series"
+        return None
+
     def refusal(self, application: Application, finding: Finding, kind: str) -> str | None:
         """What we already know against it. `kind` is search, grab or import."""
         allowed = application.allow_import if kind == "import" else application.allow_search
         if not application.enabled or not allowed:
             what = "Imports" if kind == "import" else "Searches"
             return f"{what} are turned off for {application.name}"
+        if kind == "import" and (reason := self.out_of_scope(finding)):
+            return reason
         if reason := blocked(finding):
             return reason
         # The application itself guards against a grab right after a search: it is asked whether
@@ -218,10 +244,11 @@ class Searcher:
         send: Callable[[], tuple[bool, str]],
         kind: str = "search",
         release_title: str | None = None,
+        automatic: bool = False,
     ) -> Action:
         """Do it, once, and record what came of it."""
         # Written down before sending, so not even a crash can leave it unrecorded.
-        action = self._record(application, finding, "sending", None, kind, release_title)
+        action = self._record(application, finding, "sending", None, kind, release_title, automatic)
         try:
             taken, message = send()
             status = "sent" if taken else "refused"
@@ -243,6 +270,7 @@ class Searcher:
         message: str | None,
         kind: str = "search",
         release_title: str | None = None,
+        automatic: bool = False,
     ) -> Action:
         action = Action(
             application_id=application.id,
@@ -254,6 +282,7 @@ class Searcher:
             status=status,
             message=message,
             requested_at=utcnow(),
+            automatic=automatic,
         )
         with self._sessions.begin() as session:
             session.add(action)
