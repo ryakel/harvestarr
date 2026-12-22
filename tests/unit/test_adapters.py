@@ -14,13 +14,15 @@ def iso(**delta):
     return (datetime.now(UTC) + timedelta(**delta)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def run(discover, queue=(), health=(), **routes):
+def run(discover, queue=(), health=(), log=(), **routes):
     def handler(request):
         path = request.url.path.rsplit("/", 1)[-1]
         if path == "queue":
             return httpx.Response(200, json={"totalRecords": len(queue), "records": list(queue)})
         if path == "health":
             return httpx.Response(200, json=list(health))
+        if path == "log":
+            return httpx.Response(200, json={"totalRecords": len(log), "records": list(log)})
         return httpx.Response(200, json=routes[path])
 
     transport = httpx.MockTransport(handler)
@@ -41,9 +43,9 @@ def movie(**changes):
     } | changes
 
 
-def one_movie(queue=(), health=(), collection=(), **changes):
+def one_movie(queue=(), health=(), collection=(), log=(), **changes):
     result = run(
-        discover_radarr, queue, health, movie=[movie(**changes)], collection=list(collection)
+        discover_radarr, queue, health, log, movie=[movie(**changes)], collection=list(collection)
     )
     return result.findings[0] if result.findings else None
 
@@ -110,6 +112,20 @@ def test_queue_states(item, expected):
 )
 def test_empty_queue_is_not_trusted_while_a_client_is_down(check, expected):
     assert one_movie(health=[check]).acquisition == expected
+
+
+@pytest.mark.parametrize(
+    "logger, minutes_ago, expected",
+    [
+        ("DownloadMonitoringService", 1, "unknown"),
+        ("DownloadMonitoringService", 6, "unknown"),  # when health is about to take over
+        ("DownloadMonitoringService", 30, "none"),
+        ("DiskScanService", 1, "none"),
+    ],
+)
+def test_a_lost_client_is_noticed_before_health_reports_it(logger, minutes_ago, expected):
+    record = {"time": iso(minutes=-minutes_ago), "logger": logger}
+    assert one_movie(log=[record]).acquisition == expected
 
 
 def test_collection_joins_library_files_not_just_presence():

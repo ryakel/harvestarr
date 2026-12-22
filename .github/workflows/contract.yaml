@@ -1,0 +1,43 @@
+name: Contract tests
+
+# Real Sonarr and Radarr containers. Kept apart from CI because they need Docker Hub and the
+# applications' own metadata services, whose outages should not block unrelated changes.
+
+on:
+  pull_request:
+    paths:
+      - backend/harvestarr/integrations/**
+      - tests/contract/**
+      - .github/workflows/contract.yaml
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: oldest
+            sonarr: 4.0.6
+            radarr: 5.8.3
+          - name: latest
+            sonarr: latest
+            radarr: latest
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - run: pip install uv
+      - run: uv sync --locked
+      - run: make contract
+        env:
+          SONARR_IMAGE: linuxserver/sonarr:${{ matrix.sonarr }}
+          RADARR_IMAGE: linuxserver/radarr:${{ matrix.radarr }}

@@ -89,9 +89,10 @@ def test_an_empty_library_can_be_accepted_deliberately(connect, scanner, session
     assert not any(is_open for _, _, is_open, _, _ in findings)
 
 
-def test_unreachable_download_client_makes_queue_state_unknown(connect, scanner, sessions):
+@pytest.mark.parametrize("mode", ["client-lost", "client-down"])
+def test_unreachable_download_client_makes_queue_state_unknown(connect, scanner, sessions, mode):
     server = connect("radarr")
-    server.state.mode = "client-down"
+    server.state.mode = mode
     scanner.scan(server.id, "manual")
     with sessions() as session:
         states = set(

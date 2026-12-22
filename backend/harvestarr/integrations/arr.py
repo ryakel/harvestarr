@@ -1,6 +1,6 @@
 """Parts of the v3 API that Sonarr and Radarr share."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated, Any
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, TypeAdapter, ValidationError
@@ -85,7 +85,7 @@ ACQUISITION_TEXT: dict[Acquisition, tuple[str, str]] = {
     "importPending": ("Downloaded, waiting to import", "ok"),
     "importFailed": ("Downloaded, but the import needs attention", "warning"),
     "downloadFailed": ("The last download failed", "warning"),
-    "unknown": ("Unknown: a download client is unreachable", "warning"),
+    "unknown": ("Unknown: a download client could not be read", "warning"),
 }
 
 
@@ -129,15 +129,49 @@ def check_identity(client: ArrClient, expected: str) -> str:
     return str(status.get("version", "unknown"))
 
 
-def read_queue(client: ArrClient, id_field: str) -> QueueView:
-    rows = client.get_paged("api/v3/queue")
-    # The queue silently drops items whose download client cannot be reached.
-    reliable = not any(
+class LogRecord(ArrModel):
+    time: UtcDate
+    logger: str = ""
+
+
+class LogPage(ArrModel):
+    records: list[LogRecord]
+
+
+# Longer than the five and a half minutes health takes to notice.
+_CLIENT_FAILURE_WINDOW = timedelta(minutes=10)
+
+
+def _health_reports_lost_client(client: ArrClient) -> bool:
+    return any(
         check.get("source") == "DownloadClientStatusCheck"
         or (check.get("source") == "DownloadClientCheck" and check.get("type") == "error")
         for check in client.get_list("api/v3/health")
     )
-    return QueueView(parse_list(QueueItem, rows, "queue"), id_field, reliable)
+
+
+def _log_reports_lost_client(client: ArrClient) -> bool:
+    """Whether a download client recently could not be read.
+
+    Health stays quiet for the first minutes of an outage, but each failed read is logged.
+    """
+    body = client.get(
+        "api/v3/log", pageSize=250, sortKey="time", sortDirection="descending", level="warn"
+    )
+    [page] = parse_list(LogPage, [body], "log")
+    since = utcnow() - _CLIENT_FAILURE_WINDOW
+    return any(
+        record.logger == "DownloadMonitoringService" and record.time >= since
+        for record in page.records
+    )
+
+
+def read_queue(client: ArrClient, id_field: str) -> QueueView:
+    rows = client.get_paged("api/v3/queue")
+    # The queue silently drops items whose download client cannot be reached. Look for
+    # that after reading the queue, so a client lost in between is still noticed.
+    lost = _health_reports_lost_client(client) or _log_reports_lost_client(client)
+    return QueueView(parse_list(QueueItem, rows, "queue"), id_field, reliable=not lost)
 
 
 def released_evidence(label: str, date: datetime | None) -> Evidence:
