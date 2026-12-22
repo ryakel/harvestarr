@@ -36,11 +36,11 @@ def serve():
 
 
 @pytest.fixture
-def upstream(serve):
+def upstream(serve, tmp_path):
     """Start synthetic applications."""
 
     def start(kind: str) -> SimpleNamespace:
-        app = create(kind)
+        app = create(kind, root=str(tmp_path))
         return SimpleNamespace(state=app.state, url=serve(app))
 
     return start

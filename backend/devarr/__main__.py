@@ -14,6 +14,7 @@ minutes later (client-down).
 """
 
 import argparse
+import os
 import threading
 from datetime import UTC, datetime
 
@@ -37,7 +38,8 @@ MODES = (
 )
 
 
-def create(kind: str, api_key: str = "demo") -> FastAPI:
+def create(kind: str, api_key: str = "demo", root: str = "/staging") -> FastAPI:
+    """`root` holds the files that can be imported."""
     library = {"radarr": radarr_library, "sonarr": sonarr_library}.get(kind, dict)()
     app = FastAPI(title=f"devarr {kind}")
     app.state.library = library
@@ -152,7 +154,7 @@ def create(kind: str, api_key: str = "demo") -> FastAPI:
             return rows("collections")
 
     else:
-        add_import_routes(app, library)
+        add_import_routes(app, library, root)
 
         @app.get("/api/v3/episode/{episode_id}")
         def episode(episode_id: int) -> dict:
@@ -176,8 +178,11 @@ def main() -> None:
     parser.add_argument("--sonarr-port", type=int, default=18989)
     parser.add_argument("--prowlarr-port", type=int, default=19696)
     args = parser.parse_args()
+    root = os.environ.get("HARVESTARR_STAGING_DIR", "/staging")
     for kind, port in (("sonarr", args.sonarr_port), ("prowlarr", args.prowlarr_port)):
-        config = uvicorn.Config(create(kind), host=args.host, port=port, log_level="warning")
+        config = uvicorn.Config(
+            create(kind, root=root), host=args.host, port=port, log_level="warning"
+        )
         threading.Thread(target=uvicorn.Server(config).run, daemon=True).start()
     uvicorn.run(create("radarr"), host=args.host, port=args.radarr_port, log_level="warning")
 

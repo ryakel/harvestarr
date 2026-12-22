@@ -2,6 +2,7 @@
 
 import time
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -335,3 +336,16 @@ def test_radarr_cannot_be_allowed_to_import(app):
     body = {"kind": "radarr", "name": "R", "baseUrl": "http://r:1", "apiKey": "k"}
     response = app.post("/api/v1/application", json=body | {"allowImport": True})
     assert response.status_code == 422
+
+
+def test_the_synthetic_sonarr_only_shows_its_own_folder(upstream, tmp_path):
+    (tmp_path / "inside" / "job").mkdir(parents=True)
+    url = f"{upstream('sonarr').url}/api/v3/filesystem"
+    for path, names in (
+        (f"{tmp_path}/inside/", ["job"]),
+        (f"{tmp_path.parent}/", []),
+        (f"{tmp_path}/../", []),
+        ("/", []),
+    ):
+        listing = httpx.get(url, params={"path": path}, headers={"X-Api-Key": "demo"}).json()
+        assert [row["name"] for row in listing["directories"]] == names

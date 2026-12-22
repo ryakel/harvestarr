@@ -1,12 +1,25 @@
 """How a synthetic Sonarr looks at folders and imports files. It reads them, and keeps nothing."""
 
+import os
 import re
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 
 
-def add_import_routes(app: FastAPI, library: dict) -> None:
+def add_import_routes(app: FastAPI, library: dict, root: str) -> None:
+    """Folders outside `root` don't exist, as if they weren't mounted."""
+    root = os.path.realpath(root)
+
+    def files_in(folder: str) -> list[Path]:
+        real = os.path.realpath(os.path.join(root, folder))
+        if not (real + os.sep).startswith(root + os.sep):
+            return []
+        # Under the name it was asked for, because a link in it is not part of the answer.
+        return (
+            [Path(folder, name) for name in sorted(os.listdir(real))] if os.path.isdir(real) else []
+        )
+
     app.state.imported = []  # the files of accepted imports
     app.state.rejections = []  # what to hold against every file
     app.state.import_works = True
@@ -25,15 +38,19 @@ def add_import_routes(app: FastAPI, library: dict) -> None:
 
     @app.get("/api/v3/filesystem")
     def filesystem(path: str) -> dict:
-        folder = Path(path)
-        inside = sorted(folder.iterdir()) if folder.is_dir() else []
-        rows = [{"name": p.name, "path": f"{p}/", "type": "folder"} for p in inside if p.is_dir()]
+        rows = [
+            {"name": p.name, "path": f"{p}/", "type": "folder"}
+            for p in files_in(path)
+            if p.is_dir()
+        ]
         return {"directories": rows, "files": []}
 
     @app.get("/api/v3/manualimport")
     def candidates(folder: str) -> list:
         rows = []
-        for path in sorted(Path(folder).glob("*.*")):
+        for path in files_in(folder):
+            if not path.is_file():
+                continue
             series, episodes = episodes_of(path.name)
             row = {
                 "path": str(path),
