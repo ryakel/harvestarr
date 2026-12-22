@@ -1,0 +1,63 @@
+# The prefixes make these commits count towards the next version: "fix" for what is shipped.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    # Every day, because sites change and yt-dlp has to keep up.
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 5
+      exclude: ["yt-dlp*"]
+    commit-message:
+      prefix: fix
+      prefix-development: build
+      include: scope
+    groups:
+      yt-dlp:
+        patterns: ["yt-dlp*"]
+      python-development:
+        patterns: [pytest, ruff, playwright]
+      python:
+        patterns: ["*"]
+        exclude-patterns: ["yt-dlp*", pytest, ruff, playwright]
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 5
+    commit-message:
+      prefix: fix
+      prefix-development: build
+      include: scope
+    groups:
+      interface:
+        dependency-type: production
+        update-types: [minor, patch]
+      interface-development:
+        dependency-type: development
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: fix
+      include: scope
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 5
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions:
+        patterns: ["*"]
