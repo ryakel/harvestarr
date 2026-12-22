@@ -1,0 +1,227 @@
+from datetime import datetime, timedelta
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException, Request, Response
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .. import __version__
+from ..core.auth import get_auth
+from ..core.time import utcnow
+from ..database.models import Application, ScanRun
+from ..database.session import is_current
+from .deps import ApiModel, Config, Db
+
+router = APIRouter(tags=["system"])
+probes = APIRouter(tags=["probes"])
+
+
+@probes.get("/ping")
+@probes.get("/healthz")
+def alive() -> dict[str, str]:
+    return {"status": "OK"}
+
+
+@probes.get("/readyz")
+def ready(request: Request, response: Response) -> dict[str, str]:
+    state = request.app.state
+    problems = []
+    try:
+        if not is_current(state.engine):
+            problems.append("database schema is out of date")
+    except Exception:
+        problems.append("database is unavailable")
+    if not state.scheduler.alive:
+        problems.append("scheduler is not running")
+    if problems:
+        response.status_code = 503
+        return {"status": "; ".join(problems)}
+    return {"status": "OK"}
+
+
+class StatusOut(ApiModel):
+    app_name: str = "Harvestarr"
+    version: str
+    demo: bool
+    url_base: str
+    config_directory: str
+
+
+class HealthOut(ApiModel):
+    source: str
+    type: Literal["notice", "warning", "error"]
+    message: str
+    application_id: int | None = None
+    empty_library_held: bool = False
+
+
+class TaskOut(ApiModel):
+    application_id: int
+    name: str
+    interval_minutes: int
+    running: bool
+    last_execution: datetime | None
+    last_duration_seconds: float | None
+    last_status: str | None
+    next_execution: datetime | None
+
+
+class RunOut(ApiModel):
+    id: int
+    application_name: str
+    trigger: str
+    status: str
+    started_at: datetime
+    finished_at: datetime | None
+    added: int
+    resolved: int
+    open_findings: int
+    message: str | None
+
+
+class CommandIn(ApiModel):
+    name: Literal["DiscoveryScan"]
+    application_id: int | None = None
+    accept_empty_library: bool = False
+
+
+class ApiKeyOut(ApiModel):
+    api_key: str
+
+
+def _is_stale(application: Application, interval: timedelta) -> bool:
+    last = application.last_success_at
+    return last is None or utcnow() - last > 2 * interval
+
+
+@router.get("/system/status")
+def status(config: Config) -> StatusOut:
+    return StatusOut(
+        version=__version__,
+        demo=config.demo,
+        url_base=config.url_base,
+        config_directory=str(config.config_dir),
+    )
+
+
+@router.get("/system/apikey")
+def api_key(db: Db) -> ApiKeyOut:
+    return ApiKeyOut(api_key=get_auth(db).api_key)
+
+
+@router.get("/health")
+def health(request: Request, db: Db) -> list[HealthOut]:
+    interval = request.app.state.scheduler.interval
+    applications = db.scalars(select(Application).where(Application.enabled)).all()
+    if not applications:
+        return [
+            HealthOut(
+                source="Applications",
+                type="warning",
+                message="No applications are connected. Add Sonarr or Radarr to start discovery",
+            )
+        ]
+    checks = []
+    for app in applications:
+        if app.last_error:
+            since = (
+                f"Results are from {app.last_success_at:%Y-%m-%d %H:%M} UTC"
+                if app.last_success_at
+                else "It has never been scanned successfully"
+            )
+            checks.append(
+                HealthOut(
+                    source="Discovery",
+                    type="error",
+                    message=f"{app.name}: {app.last_error}. {since}",
+                    application_id=app.id,
+                    empty_library_held=app.empty_library_held,
+                )
+            )
+        elif app.last_success_at and _is_stale(app, interval):
+            checks.append(
+                HealthOut(
+                    source="Discovery",
+                    type="warning",
+                    message=f"{app.name} was last scanned {app.last_success_at:%Y-%m-%d %H:%M} UTC",
+                    application_id=app.id,
+                )
+            )
+    return checks
+
+
+@router.get("/health/discovery")
+def discovery_freshness(request: Request, response: Response, db: Db) -> dict[str, object]:
+    """For monitors: 503 when any application's results are out of date."""
+    interval = request.app.state.scheduler.interval
+    applications = db.scalars(select(Application).where(Application.enabled)).all()
+    stale = [app.name for app in applications if _is_stale(app, interval)]
+    if stale or not applications:
+        response.status_code = 503
+    return {"fresh": bool(applications) and not stale, "stale": stale}
+
+
+def _last_finished(db: Session, application_id: int) -> ScanRun | None:
+    return db.scalar(
+        select(ScanRun)
+        .where(ScanRun.application_id == application_id, ScanRun.finished_at.is_not(None))
+        .order_by(ScanRun.id.desc())
+        .limit(1)
+    )
+
+
+@router.get("/system/task")
+def tasks(request: Request, db: Db) -> list[TaskOut]:
+    scheduler = request.app.state.scheduler
+    running = set(db.scalars(select(ScanRun.application_id).where(ScanRun.status == "running")))
+    result = []
+    for app in db.scalars(
+        select(Application).where(Application.enabled).order_by(Application.name)
+    ):
+        last = _last_finished(db, app.id)
+        result.append(
+            TaskOut(
+                application_id=app.id,
+                name=f"Scan {app.name}",
+                interval_minutes=int(scheduler.interval.total_seconds() // 60),
+                running=app.id in running or app.id in scheduler.pending,
+                last_execution=last.started_at if last else None,
+                last_duration_seconds=(
+                    (last.finished_at - last.started_at).total_seconds() if last else None
+                ),
+                last_status=last.status if last else None,
+                next_execution=scheduler.next_run(db, app),
+            )
+        )
+    return result
+
+
+@router.get("/system/event")
+def events(db: Db) -> list[RunOut]:
+    rows = db.execute(
+        select(ScanRun, Application.name).join(Application).order_by(ScanRun.id.desc()).limit(100)
+    )
+    return [
+        RunOut(
+            application_name=name,
+            **{
+                column.name: getattr(run, column.name)
+                for column in ScanRun.__table__.columns
+                if column.name != "application_id"
+            },
+        )
+        for run, name in rows
+    ]
+
+
+@router.post("/command", status_code=202)
+def command(body: CommandIn, request: Request, db: Db) -> None:
+    statement = select(Application.id).where(Application.enabled)
+    if body.application_id is not None:
+        statement = statement.where(Application.id == body.application_id)
+    ids = list(db.scalars(statement))
+    if body.application_id is not None and not ids:
+        raise HTTPException(404, "No such enabled application")
+    if body.accept_empty_library and body.application_id is None:
+        raise HTTPException(400, "Accept an empty library for one application at a time")
+    request.app.state.scheduler.request(ids, body.accept_empty_library)

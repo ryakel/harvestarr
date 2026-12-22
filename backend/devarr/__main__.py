@@ -1,0 +1,119 @@
+"""Serve synthetic Sonarr and Radarr v3 APIs for development and tests.
+
+    python -m devarr            Radarr on 17878, Sonarr on 18989
+
+Break one on purpose to see how Harvestarr copes:
+
+    curl -X POST 'http://127.0.0.1:17878/_fault?mode=offline'
+
+Modes: none, offline, unauthorized, empty, truncated-queue, client-down.
+"""
+
+import argparse
+import threading
+
+import uvicorn
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+
+from .data import radarr_library, sonarr_library
+
+MODES = ("none", "offline", "unauthorized", "empty", "truncated-queue", "client-down")
+
+
+def create(kind: str, api_key: str = "demo") -> FastAPI:
+    library = radarr_library() if kind == "radarr" else sonarr_library()
+    app = FastAPI(title=f"devarr {kind}")
+    app.state.library = library
+    app.state.mode = "none"
+    app.state.requests = []  # (method, path), so tests can prove nothing was written
+
+    @app.middleware("http")
+    async def simulate(request: Request, call_next):
+        path = request.url.path
+        if path.startswith("/api/"):
+            app.state.requests.append((request.method, path))
+            if app.state.mode == "offline":
+                return JSONResponse({"errorMessage": "Starting up"}, 503)
+            if app.state.mode == "unauthorized" or request.headers.get("x-api-key") != api_key:
+                return JSONResponse({"error": "Unauthorized"}, 401)
+        return await call_next(request)
+
+    @app.post("/_fault")
+    def fault(mode: str) -> dict:
+        if mode not in MODES:
+            raise HTTPException(400, f"Use one of: {', '.join(MODES)}")
+        app.state.mode = mode
+        return {"mode": mode}
+
+    def rows(name: str) -> list:
+        return [] if app.state.mode == "empty" else library[name]
+
+    @app.get("/ping")
+    def ping() -> dict:
+        return {"status": "OK"}
+
+    @app.get("/api/v3/system/status")
+    def status() -> dict:
+        version = "7.1.2.11103" if kind == "radarr" else "4.0.20.3014"
+        return {"appName": kind.capitalize(), "version": version, "urlBase": ""}
+
+    @app.get("/api/v3/health")
+    def health() -> list:
+        if app.state.mode == "client-down":
+            return [
+                {
+                    "source": "DownloadClientCheck",
+                    "type": "error",
+                    "message": "Unable to communicate with demo-client",
+                }
+            ]
+        return []
+
+    @app.get("/api/v3/queue")
+    def queue(page: int = 1, pageSize: int = 10) -> dict:  # noqa: N803
+        items = [] if app.state.mode == "client-down" else library["queue"]
+        start = (page - 1) * pageSize
+        # Past the end, the real applications repeat an earlier page.
+        records = items[start : start + pageSize] or items[:pageSize]
+        total = len(items) + (5 if app.state.mode == "truncated-queue" else 0)
+        return {"page": page, "pageSize": pageSize, "totalRecords": total, "records": records}
+
+    if kind == "radarr":
+
+        @app.get("/api/v3/movie")
+        def movies() -> list:
+            return rows("movies")
+
+        @app.get("/api/v3/collection")
+        def collections() -> list:
+            return rows("collections")
+
+    else:
+
+        @app.get("/api/v3/series")
+        def series() -> list:
+            return rows("series")
+
+        @app.get("/api/v3/episode")
+        def episodes(seriesId: int) -> list:  # noqa: N803
+            return library["episodes"].get(seriesId, [])
+
+    return app
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--radarr-port", type=int, default=17878)
+    parser.add_argument("--sonarr-port", type=int, default=18989)
+    args = parser.parse_args()
+    sonarr = uvicorn.Config(
+        create("sonarr"), host=args.host, port=args.sonarr_port, log_level="warning"
+    )
+    threading.Thread(target=uvicorn.Server(sonarr).run, daemon=True).start()
+    uvicorn.run(create("radarr"), host=args.host, port=args.radarr_port, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()

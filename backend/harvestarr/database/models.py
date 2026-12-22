@@ -1,0 +1,144 @@
+"""Database schema."""
+
+from datetime import UTC, datetime
+
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, String, UniqueConstraint
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.types import TypeDecorator
+
+
+class UtcDateTime(TypeDecorator):
+    """SQLite drops time zones; store UTC and hand back aware datetimes."""
+
+    impl = DateTime
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            raise ValueError("naive datetime refused")
+        return value.astimezone(UTC).replace(tzinfo=None)
+
+    def process_result_value(self, value, dialect):
+        return None if value is None else value.replace(tzinfo=UTC)
+
+
+class Base(DeclarativeBase):
+    type_annotation_map = {datetime: UtcDateTime, dict: JSON, list: JSON}
+
+
+class Application(Base):
+    """A connected Sonarr or Radarr instance."""
+
+    __tablename__ = "applications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16))
+    name: Mapped[str] = mapped_column(String(100), unique=True)
+    base_url: Mapped[str]
+    api_key: Mapped[str]
+    enabled: Mapped[bool] = mapped_column(default=True)
+    version: Mapped[str | None]
+    last_success_at: Mapped[datetime | None]
+    last_error: Mapped[str | None]
+    # Set when a scan was refused because a populated library came back empty.
+    empty_library_held: Mapped[bool] = mapped_column(default=False)
+
+
+class Finding(Base):
+    """One missing movie or episode. Rows are updated in place, never duplicated."""
+
+    __tablename__ = "findings"
+    __table_args__ = (
+        UniqueConstraint("application_id", "key"),
+        Index("ix_findings_kind_resolved", "kind", "resolved_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"))
+    key: Mapped[str]
+    kind: Mapped[str] = mapped_column(String(16))  # movie | episode
+    group_key: Mapped[str | None] = mapped_column(index=True)  # collection or series
+    group_title: Mapped[str | None]
+    title: Mapped[str]
+    sort_title: Mapped[str]
+    year: Mapped[int | None]
+    season: Mapped[int | None]
+    episode: Mapped[int | None]
+    release_date: Mapped[datetime | None]
+    reason: Mapped[str] = mapped_column(String(32))
+    explanation: Mapped[str]
+    monitored: Mapped[bool]
+    availability: Mapped[str] = mapped_column(String(16))
+    acquisition: Mapped[str] = mapped_column(String(16))
+    identity_confirmed: Mapped[bool]
+    evidence: Mapped[list]
+    external_ids: Mapped[dict]
+    first_seen_at: Mapped[datetime]
+    last_seen_at: Mapped[datetime]
+    resolved_at: Mapped[datetime | None]
+
+
+class MediaGroup(Base):
+    """Completeness of a movie collection or a series, from the last good scan."""
+
+    __tablename__ = "media_groups"
+    __table_args__ = (UniqueConstraint("application_id", "key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"))
+    key: Mapped[str]
+    kind: Mapped[str] = mapped_column(String(16))  # collection | series
+    title: Mapped[str]
+    sort_title: Mapped[str]
+    monitored: Mapped[bool]
+    total: Mapped[int]
+    owned: Mapped[int]
+
+
+class Exclusion(Base):
+    """A user's decision to stop hearing about an item or a whole group.
+
+    Kept apart from findings so it outlives them: an item that disappears and
+    comes back is still excluded.
+    """
+
+    __tablename__ = "exclusions"
+    __table_args__ = (UniqueConstraint("application_id", "scope", "key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"))
+    scope: Mapped[str] = mapped_column(String(16))  # item | group
+    key: Mapped[str]
+    title: Mapped[str]
+    created_at: Mapped[datetime]
+
+
+class ScanRun(Base):
+    __tablename__ = "scan_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(
+        ForeignKey("applications.id", ondelete="CASCADE"), index=True
+    )
+    trigger: Mapped[str] = mapped_column(String(16))  # scheduled | manual
+    status: Mapped[str] = mapped_column(String(16))  # running | success | failed | interrupted
+    started_at: Mapped[datetime]
+    finished_at: Mapped[datetime | None]
+    added: Mapped[int] = mapped_column(default=0)
+    resolved: Mapped[int] = mapped_column(default=0)
+    open_findings: Mapped[int] = mapped_column(default=0)
+    message: Mapped[str | None]
+
+
+class AuthState(Base):
+    """Single row: the login, the API key and the session signing secret."""
+
+    __tablename__ = "auth_state"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str | None]
+    password_hash: Mapped[str | None]
+    api_key: Mapped[str]
+    session_secret: Mapped[str]

@@ -1,0 +1,138 @@
+"""A GET-only HTTP client for *arr applications.
+
+Two promises live here so nothing above has to remember them:
+
+* No request can change upstream state. ``ReadOnlyTransport`` refuses anything
+  but GET, whatever the caller does.
+* Anything short of a well-formed answer raises ``UpstreamError``. A caller
+  never sees an empty list that really meant "the request failed".
+"""
+
+import time
+from typing import Any
+from urllib.parse import urlsplit
+
+import httpx
+
+from ..core.redaction import redact
+
+RETRY_STATUSES = {429, 502, 503, 504}
+PAGE_SIZE = 250
+MAX_PAGES = 1000
+
+
+class UpstreamError(Exception):
+    """The application could not be read completely."""
+
+
+class ReadOnlyTransport(httpx.BaseTransport):
+    def __init__(self, inner: httpx.BaseTransport):
+        self._inner = inner
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        if request.method != "GET":
+            raise UpstreamError(f"Refused {request.method}: this version never writes upstream")
+        return self._inner.handle_request(request)
+
+    def close(self) -> None:
+        self._inner.close()
+
+
+def validate_base_url(url: str) -> str:
+    """Return a normalized http(s) base URL or raise ValueError."""
+    url = url.strip().rstrip("/")
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ValueError("Enter a full URL such as http://sonarr:8989")
+    if parts.username or parts.password:
+        raise ValueError("Put the API key in its own field, not in the URL")
+    if parts.query or parts.fragment:
+        raise ValueError("The URL must not contain a query string or fragment")
+    _ = parts.port  # raises ValueError when out of range
+    return url
+
+
+class ArrClient:
+    def __init__(
+        self,
+        base_url: str,
+        api_key: str,
+        *,
+        transport: httpx.BaseTransport | None = None,
+        attempts: int = 3,
+        backoff: float = 0.5,
+    ):
+        self._attempts = attempts
+        self._backoff = backoff
+        self._http = httpx.Client(
+            base_url=validate_base_url(base_url) + "/",
+            headers={"X-Api-Key": api_key, "Accept": "application/json"},
+            timeout=httpx.Timeout(60, connect=10),
+            # A redirect here means a wrong URL base or a login page.
+            follow_redirects=False,
+            transport=ReadOnlyTransport(transport or httpx.HTTPTransport()),
+        )
+
+    def __enter__(self) -> "ArrClient":
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        self._http.close()
+
+    def get(self, path: str, **params: Any) -> Any:
+        response = self._send(path, params)
+        if response.is_redirect:
+            raise UpstreamError(
+                f"{path} redirected to {redact(response.headers.get('location', '?'))}. "
+                "Check the URL, including any URL base"
+            )
+        if response.status_code == 401:
+            raise UpstreamError("The API key was rejected")
+        if response.status_code != 200:
+            raise UpstreamError(f"{path} returned HTTP {response.status_code}")
+        try:
+            return response.json()
+        except ValueError as error:
+            raise UpstreamError(f"{path} did not return JSON. Check the URL") from error
+
+    def get_list(self, path: str, **params: Any) -> list[dict]:
+        body = self.get(path, **params)
+        if not isinstance(body, list):
+            raise UpstreamError(f"{path} returned {type(body).__name__} instead of a list")
+        return body
+
+    def get_paged(self, path: str, **params: Any) -> list[dict]:
+        """Read every page and prove that nothing was missed.
+
+        Sonarr and Radarr answer a page past the end of the queue with an
+        earlier page, so progress is judged by new ids, not by an empty page.
+        """
+        records: dict[Any, dict] = {}
+        for page in range(1, MAX_PAGES + 1):
+            body = self.get(path, page=page, pageSize=PAGE_SIZE, **params)
+            before = len(records)
+            try:
+                total = body["totalRecords"]
+                records.update((record["id"], record) for record in body["records"])
+            except (KeyError, TypeError) as error:
+                raise UpstreamError(f"{path} returned a malformed page") from error
+            if len(records) >= total:
+                return list(records.values())
+            if len(records) == before:
+                break
+        raise UpstreamError(f"{path} was incomplete: read {len(records)} of {total} records")
+
+    def _send(self, path: str, params: dict) -> httpx.Response:
+        for attempt in range(1, self._attempts + 1):
+            last = attempt == self._attempts
+            try:
+                response = self._http.get(path.lstrip("/"), params=params)
+            except httpx.HTTPError as error:
+                if last:
+                    detail = redact(error) or type(error).__name__
+                    raise UpstreamError(f"Could not connect: {detail}") from error
+            else:
+                if last or response.status_code not in RETRY_STATUSES:
+                    return response
+            time.sleep(self._backoff * 2 ** (attempt - 1))
+        raise AssertionError("unreachable")
