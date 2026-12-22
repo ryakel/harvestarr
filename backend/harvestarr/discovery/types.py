@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Literal
 
 Availability = Literal["available", "inCinemas", "unreleased", "unknown"]
-# "unknown" means a download client is unreachable, so an absent queue entry
+# "unknown" means a download client could not be read, so an absent queue entry
 # proves nothing.
 Acquisition = Literal[
     "none", "queued", "importPending", "importFailed", "downloadFailed", "unknown"

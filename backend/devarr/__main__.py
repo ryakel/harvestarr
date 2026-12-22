@@ -6,11 +6,15 @@ Break one on purpose to see how Harvestarr copes:
 
     curl -X POST 'http://127.0.0.1:17878/_fault?mode=offline'
 
-Modes: none, offline, unauthorized, empty, truncated-queue, client-down.
+Modes: none, offline, unauthorized, empty, truncated-queue, client-lost, client-down.
+
+When a download client dies the queue empties at once (client-lost), but health only says so
+minutes later (client-down).
 """
 
 import argparse
 import threading
+from datetime import UTC, datetime
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
@@ -18,7 +22,15 @@ from fastapi.responses import JSONResponse
 
 from .data import radarr_library, sonarr_library
 
-MODES = ("none", "offline", "unauthorized", "empty", "truncated-queue", "client-down")
+MODES = (
+    "none",
+    "offline",
+    "unauthorized",
+    "empty",
+    "truncated-queue",
+    "client-lost",
+    "client-down",
+)
 
 
 def create(kind: str, api_key: str = "demo") -> FastAPI:
@@ -70,9 +82,21 @@ def create(kind: str, api_key: str = "demo") -> FastAPI:
             ]
         return []
 
+    @app.get("/api/v3/log")
+    def log() -> dict:
+        lost = app.state.mode == "client-lost"
+        record = {
+            "id": 1,
+            "time": f"{datetime.now(UTC):%Y-%m-%dT%H:%M:%SZ}",
+            "level": "warn",
+            "logger": "DownloadMonitoringService",
+            "message": "Unable to retrieve queue and history items from demo-client",
+        }
+        return {"totalRecords": int(lost), "records": [record] if lost else []}
+
     @app.get("/api/v3/queue")
     def queue(page: int = 1, pageSize: int = 10) -> dict:  # noqa: N803
-        items = [] if app.state.mode == "client-down" else library["queue"]
+        items = [] if app.state.mode in ("client-lost", "client-down") else library["queue"]
         start = (page - 1) * pageSize
         # Past the end, the real applications repeat an earlier page.
         records = items[start : start + pageSize] or items[:pageSize]

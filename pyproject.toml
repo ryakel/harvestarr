@@ -29,7 +29,7 @@ build-backend = "hatchling.build"
 packages = ["backend/harvestarr"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests/unit", "tests/integration"]
 pythonpath = ["backend"]
 
 [tool.ruff]

@@ -27,7 +27,7 @@ To see how it handles an outage, run this and then choose Scan Now:
 
     curl -X POST 'http://127.0.0.1:17878/_fault?mode=offline'
 
-Other modes: `empty`, `unauthorized`, `truncated-queue`, `client-down`, `none`.
+Other modes: `empty`, `unauthorized`, `truncated-queue`, `client-lost`, `client-down`, `none`.
 
 ## Run it for real
 
@@ -37,9 +37,8 @@ Other modes: `empty`, `unauthorized`, `truncated-queue`, `client-down`, `none`.
 Open http://127.0.0.1:8790 and create the login straight away: until you do, anyone who can
 reach the page can create it. Then add Sonarr and Radarr under Settings > Applications.
 
-Written against the API source of Sonarr 4.0.20 and Radarr 7.1.2, and not yet tested with
-real instances. Sonarr 4.0.6 and
-Radarr 5.8.3 are the oldest versions expected to work.
+Tested against real Sonarr 4.0.6 and 4.0.20, and Radarr 5.8.3 and 7.0.3, in disposable
+containers with tiny libraries (`make contract`). Older versions are not supported.
 
 | Variable | Default | Meaning |
 |---|---|---|

@@ -23,6 +23,7 @@ Harvestarr reads Sonarr and Radarr, works out what is missing, and explains it.
     make demo    # everything, with synthetic data, on :8790
     make test
     make lint    # run before committing
+    make contract  # after changing an adapter; real Sonarr and Radarr, needs Docker
 
 For frontend work, run `make demo` and, in another terminal, `cd frontend && npm run dev`.
 
@@ -49,11 +50,12 @@ After changing `database/models.py`, add a migration:
 
 ## Upstream traps
 
-Learned from the Sonarr and Radarr source. Details in `docs/adr/0002-upstream-contracts.md`.
+Learned from the Sonarr and Radarr source and from running them. Details in `docs/adr/0002-upstream-contracts.md`.
 
 - Radarr's `isAvailable` doesn't mean released. Use `status`.
 - Radarr's `missingMovies` counts movies not in the library, not movies without files.
-- The queue drops items whose download client is unreachable, with a 200. Check health first.
+- The queue drops items whose download client is unreachable, with a 200. Health takes over
+  five minutes to say so; the log says so at once. `read_queue` checks both.
 - Past the last page, the queue repeats an earlier page.
 - Null fields are omitted, and an undated episode has no `airDateUtc` at all.
 - Sonarr's `wanted/missing?monitored=false` means "something is unmonitored", not "all".
