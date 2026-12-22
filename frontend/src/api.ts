@@ -1,0 +1,258 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
+
+/** The URL base, from the <base> tag the server adds. Empty in development. */
+export const urlBase = document.querySelector('base')
+  ? new URL(document.baseURI).pathname.replace(/\/$/, '')
+  : '';
+
+export interface Evidence {
+  label: string;
+  value: string;
+  verdict: 'info' | 'ok' | 'warning';
+}
+
+export interface Finding {
+  id: number;
+  applicationId: number;
+  applicationName: string;
+  applicationKind: 'sonarr' | 'radarr';
+  kind: 'movie' | 'episode';
+  groupKey: string | null;
+  groupTitle: string | null;
+  title: string;
+  year: number | null;
+  season: number | null;
+  episode: number | null;
+  releaseDate: string | null;
+  reason: 'notInLibrary' | 'missingFile';
+  explanation: string;
+  monitored: boolean;
+  availability: 'available' | 'inCinemas' | 'unreleased' | 'unknown';
+  acquisition: 'none' | 'queued' | 'importPending' | 'importFailed' | 'downloadFailed' | 'unknown';
+  identityConfirmed: boolean;
+  evidence: Evidence[];
+  firstSeenAt: string;
+  lastSeenAt: string;
+  excluded: boolean;
+}
+
+export interface Page<T> {
+  page: number;
+  pageSize: number;
+  totalRecords: number;
+  records: T[];
+}
+
+export interface Collection {
+  key: string;
+  applicationId: number;
+  applicationName: string;
+  title: string;
+  monitored: boolean;
+  total: number;
+  owned: number;
+  excluded: boolean;
+  missing: Finding[];
+}
+
+export interface Application {
+  id: number;
+  kind: 'sonarr' | 'radarr';
+  name: string;
+  baseUrl: string;
+  enabled: boolean;
+  version: string | null;
+  lastSuccessAt: string | null;
+  lastError: string | null;
+}
+
+export interface ApplicationInput {
+  id?: number;
+  kind: 'sonarr' | 'radarr';
+  name: string;
+  baseUrl: string;
+  apiKey?: string;
+  enabled: boolean;
+}
+
+export interface Health {
+  source: string;
+  type: 'notice' | 'warning' | 'error';
+  message: string;
+  applicationId: number | null;
+  emptyLibraryHeld: boolean;
+}
+
+export interface Task {
+  applicationId: number;
+  name: string;
+  intervalMinutes: number;
+  running: boolean;
+  lastExecution: string | null;
+  lastDurationSeconds: number | null;
+  lastStatus: string | null;
+  nextExecution: string | null;
+}
+
+export interface ScanEvent {
+  id: number;
+  applicationName: string;
+  trigger: string;
+  status: 'running' | 'success' | 'failed' | 'interrupted';
+  startedAt: string;
+  finishedAt: string | null;
+  added: number;
+  resolved: number;
+  openFindings: number;
+  message: string | null;
+}
+
+export interface SystemStatus {
+  version: string;
+  demo: boolean;
+  urlBase: string;
+  configDirectory: string;
+}
+
+export interface Session {
+  authenticated: boolean;
+  setupRequired: boolean;
+  demo: boolean;
+}
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+  }
+}
+
+export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${urlBase}/api/v1/${path}`, {
+      method,
+      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError('Harvestarr is not responding', 0);
+  }
+  const text = await response.text();
+  if (!response.ok) {
+    let message = `Request failed (HTTP ${response.status})`;
+    try {
+      const { detail } = JSON.parse(text);
+      message = Array.isArray(detail)
+        ? detail.map((item) => String(item.msg).replace(/^Value error, /, '')).join('. ')
+        : (detail ?? message);
+    } catch {
+      // Not JSON; keep the generic message.
+    }
+    throw new ApiError(message, response.status);
+  }
+  return (text ? JSON.parse(text) : null) as T;
+}
+
+const get = <T>(path: string) => request<T>('GET', path);
+
+export const useSession = () =>
+  useQuery({ queryKey: ['session'], queryFn: () => get<Session>('auth/session') });
+
+export interface PageRequest {
+  page: number;
+  pageSize: number;
+  sortKey: string;
+  sortDirection: 'ascending' | 'descending';
+  filter: string;
+  query: string;
+  specials?: boolean;
+}
+
+export const useWanted = (kind: 'movie' | 'episode', params: PageRequest) =>
+  useQuery({
+    queryKey: ['wanted', kind, params],
+    queryFn: () =>
+      get<Page<Finding>>(
+        `wanted/${kind}?${new URLSearchParams(
+          Object.entries(params)
+            .filter(([, value]) => value !== undefined)
+            .map(([key, value]) => [key, String(value)])
+        )}`
+      ),
+    placeholderData: (previous) => previous,
+  });
+
+export const useCollections = (filter: string) =>
+  useQuery({
+    queryKey: ['wanted', 'collection', filter],
+    queryFn: () => get<Collection[]>(`wanted/collection?filter=${filter}`),
+    placeholderData: (previous) => previous,
+  });
+
+export const useSummary = () =>
+  useQuery({
+    queryKey: ['wanted', 'summary'],
+    queryFn: () =>
+      get<{ movies: number; episodes: number; collections: number }>('wanted/summary'),
+  });
+
+export const useApplications = () =>
+  useQuery({ queryKey: ['applications'], queryFn: () => get<Application[]>('application') });
+
+export const useHealth = () =>
+  useQuery({ queryKey: ['health'], queryFn: () => get<Health[]>('health'), refetchInterval: 30_000 });
+
+export const useStatus = () =>
+  useQuery({ queryKey: ['status'], queryFn: () => get<SystemStatus>('system/status') });
+
+export const useEvents = () =>
+  useQuery({ queryKey: ['events'], queryFn: () => get<ScanEvent[]>('system/event') });
+
+export const useTasks = () =>
+  useQuery({
+    queryKey: ['tasks'],
+    queryFn: () => get<Task[]>('system/task'),
+    refetchInterval: (query) => (query.state.data?.some((task) => task.running) ? 1000 : 15_000),
+  });
+
+/** Refresh every page once a scan finishes, whoever started it. */
+export function useRefreshAfterScans() {
+  const client = useQueryClient();
+  const { data } = useTasks();
+  const stamp = data?.map((task) => `${task.applicationId}:${task.lastExecution}`).join();
+  const previous = useRef(stamp);
+  useEffect(() => {
+    if (previous.current !== undefined && stamp !== previous.current) {
+      void client.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'tasks' });
+    }
+    previous.current = stamp;
+  }, [client, stamp]);
+}
+
+export function useScan() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (options: { applicationId?: number; acceptEmptyLibrary?: boolean }) =>
+      request('POST', 'command', { name: 'DiscoveryScan', ...options }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['tasks'] }),
+  });
+}
+
+export interface ExclusionChange {
+  exclude: boolean;
+  findingIds?: number[];
+  groups?: [number, string][];
+}
+
+export function useExclude() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ exclude, ...items }: ExclusionChange) =>
+      request('POST', exclude ? 'exclusion' : 'exclusion/remove', items),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['wanted'] }),
+  });
+}

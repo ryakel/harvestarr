@@ -1,0 +1,200 @@
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faPlus } from '@fortawesome/free-solid-svg-icons';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { type FormEvent, useState } from 'react';
+import { type Application, type ApplicationInput, request, useApplications, useStatus } from '../api';
+import { Alert, Label, Loading, Modal, PageContent } from '../Components/ui';
+import { formatRelative } from '../format';
+
+const EXAMPLE = { sonarr: 'http://sonarr:8989', radarr: 'http://radarr:7878' };
+
+export function Applications() {
+  const { data, error } = useApplications();
+  const { data: status } = useStatus();
+  const [editing, setEditing] = useState<Application | 'new' | null>(null);
+  const locked = status?.demo ?? true;
+  return (
+    <PageContent title="Applications">
+      <h2 className="section-title">Applications</h2>
+      <p className="muted">Harvestarr only reads from these. It never changes anything in them.</p>
+      {status?.demo && (
+        <Alert tone="info">Demo mode uses two built-in synthetic applications, which can't be changed.</Alert>
+      )}
+      {error && <Alert tone="danger">{error.message}</Alert>}
+      {!data && !error && <Loading />}
+      <div className="cards">
+        {data?.map((app) => (
+          <button
+            key={app.id}
+            type="button"
+            className="card"
+            disabled={locked}
+            onClick={() => setEditing(app)}
+          >
+            <strong>{app.name}</strong>
+            <span className="muted">{app.baseUrl}</span>
+            <span>
+              {!app.enabled && <Label>Disabled</Label>}
+              {app.enabled && app.lastError && <Label tone="danger">Unavailable</Label>}
+              {app.enabled && !app.lastError && app.lastSuccessAt && <Label tone="success">Connected</Label>}
+              {app.version && <Label>{app.version}</Label>}
+            </span>
+            <span className="muted">Last read {formatRelative(app.lastSuccessAt)}</span>
+          </button>
+        ))}
+        {!locked && (
+          <button
+            type="button"
+            className="card card-add"
+            aria-label="Add application"
+            onClick={() => setEditing('new')}
+          >
+            <FontAwesomeIcon icon={faPlus} size="2x" />
+          </button>
+        )}
+      </div>
+      {editing && (
+        <Editor application={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />
+      )}
+    </PageContent>
+  );
+}
+
+function Editor({ application, onClose }: { application: Application | null; onClose: () => void }) {
+  const client = useQueryClient();
+  const [form, setForm] = useState<ApplicationInput>(
+    application
+      ? {
+          kind: application.kind,
+          name: application.name,
+          baseUrl: application.baseUrl,
+          enabled: application.enabled,
+        }
+      : { kind: 'sonarr', name: 'Sonarr', baseUrl: '', enabled: true }
+  );
+  const [confirming, setConfirming] = useState(false);
+  const done = async () => {
+    await client.invalidateQueries();
+    onClose();
+  };
+  const test = useMutation({
+    mutationFn: () =>
+      request<{ version: string }>('POST', 'application/test', { ...form, id: application?.id }),
+  });
+  const save = useMutation({
+    mutationFn: () =>
+      application
+        ? request('PUT', `application/${application.id}`, form)
+        : request('POST', 'application', form),
+    onSuccess: done,
+  });
+  const remove = useMutation({
+    mutationFn: () => request('DELETE', `application/${application!.id}`),
+    onSuccess: done,
+  });
+  const set = (changes: Partial<ApplicationInput>) => {
+    test.reset();
+    setForm({ ...form, ...changes });
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    save.mutate();
+  };
+  const problem = save.error ?? test.error ?? remove.error;
+
+  return (
+    <Modal
+      title={application ? `Edit ${application.name}` : 'Add Application'}
+      onClose={onClose}
+      footer={
+        <>
+          {application && (
+            <button
+              type="button"
+              className="button button-danger push-left"
+              onClick={() => (confirming ? remove.mutate() : setConfirming(true))}
+              disabled={remove.isPending}
+            >
+              {confirming ? 'Delete with its findings and exclusions?' : 'Delete'}
+            </button>
+          )}
+          <button
+            type="button"
+            className="button"
+            onClick={() => test.mutate()}
+            disabled={test.isPending || !form.baseUrl}
+          >
+            {test.isPending ? 'Testing…' : 'Test'}
+          </button>
+          <button type="button" className="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="application"
+            className="button button-primary"
+            disabled={save.isPending}
+          >
+            Save
+          </button>
+        </>
+      }
+    >
+      <form id="application" onSubmit={submit}>
+        {!application && (
+          <label className="field">
+            <span>Type</span>
+            <select
+              value={form.kind}
+              onChange={(event) => {
+                const kind = event.target.value as 'sonarr' | 'radarr';
+                const untouched = form.name === 'Sonarr' || form.name === 'Radarr';
+                set({ kind, name: untouched ? (kind === 'sonarr' ? 'Sonarr' : 'Radarr') : form.name });
+              }}
+            >
+              <option value="sonarr">Sonarr</option>
+              <option value="radarr">Radarr</option>
+            </select>
+          </label>
+        )}
+        <label className="field">
+          <span>Name</span>
+          <input required value={form.name} onChange={(event) => set({ name: event.target.value })} />
+        </label>
+        <label className="field">
+          <span>URL</span>
+          <input
+            required
+            type="url"
+            placeholder={EXAMPLE[form.kind]}
+            value={form.baseUrl}
+            onChange={(event) => set({ baseUrl: event.target.value })}
+          />
+          <small>Include the port and any URL base, such as http://server:8989/sonarr</small>
+        </label>
+        <label className="field">
+          <span>API Key</span>
+          <input
+            type="password"
+            autoComplete="off"
+            required={!application}
+            placeholder={application ? 'Unchanged' : ''}
+            value={form.apiKey ?? ''}
+            onChange={(event) => set({ apiKey: event.target.value || undefined })}
+          />
+          <small>In {form.kind === 'sonarr' ? 'Sonarr' : 'Radarr'}, see Settings &gt; General</small>
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={form.enabled}
+            onChange={(event) => set({ enabled: event.target.checked })}
+          />
+          Enabled
+        </label>
+      </form>
+      {test.data && <Alert tone="success">Connected to version {test.data.version}</Alert>}
+      {problem && <Alert tone="danger">{problem.message}</Alert>}
+    </Modal>
+  );
+}

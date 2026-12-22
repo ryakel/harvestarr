@@ -126,7 +126,7 @@ class Scanner:
         )
         if session.scalar(groups.limit(1)) or session.scalar(findings.limit(1)):
             raise EmptyLibraryError(
-                f"{application.name} reported an empty library, but the last scan found content. "
+                "The library came back empty, but the last scan found content. "
                 "Keeping the previous results"
             )
 

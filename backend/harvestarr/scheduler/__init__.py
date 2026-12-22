@@ -22,6 +22,7 @@ class Scheduler:
         self.interval = interval
         self._wake = threading.Event()
         self._requests: dict[int, bool] = {}  # application id -> accept an empty library
+        self._active: int | None = None
         self._lock = threading.Lock()
         self._thread = threading.Thread(target=self._run, name="scheduler", daemon=True)
 
@@ -45,9 +46,11 @@ class Scheduler:
         self._wake.set()
 
     @property
-    def pending(self) -> set[int]:
+    def busy(self) -> set[int]:
+        """Applications queued or being scanned, with no gap between the two."""
         with self._lock:
-            return set(self._requests)
+            active = set() if self._active is None else {self._active}
+            return active | set(self._requests)
 
     def next_run(self, session: Session, application: Application) -> datetime | None:
         """When the application is next due. None means now."""
@@ -80,7 +83,8 @@ class Scheduler:
                     break
                 application_id = next(iter(self._requests))
                 accept_empty = self._requests.pop(application_id)
-            self._scanner.scan(application_id, "manual", accept_empty)
+                self._active = application_id
+            self._scan(application_id, "manual", accept_empty)
 
         now = utcnow()
         with self._sessions() as session:
@@ -89,4 +93,13 @@ class Scheduler:
         for application_id in due:
             if self._scanner.stopping.is_set():
                 return
-            self._scanner.scan(application_id, "scheduled")
+            with self._lock:
+                self._active = application_id
+            self._scan(application_id, "scheduled")
+
+    def _scan(self, application_id: int, trigger: str, accept_empty: bool = False) -> None:
+        try:
+            self._scanner.scan(application_id, trigger, accept_empty)
+        finally:
+            with self._lock:
+                self._active = None

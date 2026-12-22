@@ -173,7 +173,7 @@ def _last_finished(db: Session, application_id: int) -> ScanRun | None:
 @router.get("/system/task")
 def tasks(request: Request, db: Db) -> list[TaskOut]:
     scheduler = request.app.state.scheduler
-    running = set(db.scalars(select(ScanRun.application_id).where(ScanRun.status == "running")))
+    busy = scheduler.busy
     result = []
     for app in db.scalars(
         select(Application).where(Application.enabled).order_by(Application.name)
@@ -184,7 +184,7 @@ def tasks(request: Request, db: Db) -> list[TaskOut]:
                 application_id=app.id,
                 name=f"Scan {app.name}",
                 interval_minutes=int(scheduler.interval.total_seconds() // 60),
-                running=app.id in running or app.id in scheduler.pending,
+                running=app.id in busy,
                 last_execution=last.started_at if last else None,
                 last_duration_seconds=(
                     (last.finished_at - last.started_at).total_seconds() if last else None

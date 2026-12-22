@@ -1,0 +1,16 @@
+# Security
+
+Report vulnerabilities privately through GitHub's "Report a vulnerability" button, not in an issue.
+
+What to know when running Harvestarr:
+
+- Sonarr and Radarr API keys are stored unencrypted in `/config/harvestarr.db`, which is
+  created readable only by its owner. Protect that directory and its backups.
+- The API never returns stored application keys, and won't reuse one for a different URL.
+- Create the login right after the first start. Until then, anyone who can reach it can.
+- There is no login rate limit yet. Don't expose Harvestarr directly to the internet.
+- Use HTTPS at your reverse proxy and set `HARVESTARR_TRUSTED_PROXIES`, so that session
+  cookies are marked secure.
+- A signed-in user can make Harvestarr send GET requests to any address it can reach, by
+  adding an application. That is inherent to connecting to servers on your own network.
+- Demo mode has no login. It uses a separate database and refuses application changes.

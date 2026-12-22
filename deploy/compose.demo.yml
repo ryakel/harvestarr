@@ -1,0 +1,32 @@
+# Harvestarr with synthetic Sonarr and Radarr servers. Nothing is kept.
+services:
+  upstreams:
+    build: ..
+    image: harvestarr:local
+    command: ["python", "-m", "devarr", "--host", "0.0.0.0"]
+    environment:
+      PYTHONPATH: /dev-src
+    volumes:
+      - ../backend/devarr:/dev-src/devarr:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:18989/ping"]
+      interval: 2s
+      retries: 15
+  harvestarr:
+    image: harvestarr:local
+    depends_on:
+      upstreams:
+        condition: service_healthy
+    environment:
+      HARVESTARR_DEMO: "true"
+      HARVESTARR_DEMO_SONARR_URL: http://upstreams:18989
+      HARVESTARR_DEMO_RADARR_URL: http://upstreams:17878
+    tmpfs:
+      - /config:uid=1000,gid=1000
+    ports:
+      - "127.0.0.1:8790:8790"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL

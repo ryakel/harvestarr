@@ -1,0 +1,10 @@
+*
+!backend
+!frontend
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+**/node_modules
+**/dist
+**/__pycache__

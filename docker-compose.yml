@@ -1,0 +1,24 @@
+# Discovery needs no access to your media, so none is mounted.
+services:
+  harvestarr:
+    build: .
+    image: harvestarr:local
+    container_name: harvestarr
+    # Must be able to write to ./config.
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+      # HARVESTARR_URL_BASE: /harvestarr
+      # HARVESTARR_TRUSTED_PROXIES: 172.18.0.2
+    volumes:
+      - ./config:/config
+    ports:
+      - "127.0.0.1:8790:8790"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL

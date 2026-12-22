@@ -1,0 +1,72 @@
+# Harvestarr
+
+Harvestarr finds what your Sonarr and Radarr libraries are missing and explains why.
+
+**Status: early development.** This version only reads. It never adds, searches for,
+downloads or changes anything in Sonarr or Radarr.
+
+- **Missing Movies**: movies with no file, and collection entries Radarr doesn't track
+- **Missing Episodes**: aired episodes with no file, including specials
+- **Incomplete Collections**: what you own, and what would complete each one
+- **Why?**: every item shows what was checked, what is uncertain and what you can do next
+- **Exclusions**: hide a movie, an episode or a whole collection, and it stays hidden
+
+If Sonarr or Radarr is offline, half-answers, or suddenly claims to be empty, Harvestarr
+keeps its last good results and says so on the Status page.
+
+## Try it with made-up data
+
+You need Python 3.13 or later, [uv](https://docs.astral.sh/uv/) and Node 24 or later.
+
+    make setup
+    make demo
+
+Open http://127.0.0.1:8790. Or, with only Docker: `make docker-demo`.
+
+To see how it handles an outage, run this and then choose Scan Now:
+
+    curl -X POST 'http://127.0.0.1:17878/_fault?mode=offline'
+
+Other modes: `empty`, `unauthorized`, `truncated-queue`, `client-down`, `none`.
+
+## Run it for real
+
+    mkdir -p config
+    PUID=$(id -u) PGID=$(id -g) docker compose up -d --build
+
+Open http://127.0.0.1:8790 and create the login straight away: until you do, anyone who can
+reach the page can create it. Then add Sonarr and Radarr under Settings > Applications.
+
+Written against the API source of Sonarr 4.0.20 and Radarr 7.1.2, and not yet tested with
+real instances. Sonarr 4.0.6 and
+Radarr 5.8.3 are the oldest versions expected to work.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `HARVESTARR_URL_BASE` | empty | Path when behind a reverse proxy, such as `/harvestarr` |
+| `HARVESTARR_TRUSTED_PROXIES` | `127.0.0.1` | Proxies whose `X-Forwarded-*` headers are believed |
+| `HARVESTARR_SCAN_INTERVAL_MINUTES` | `60` | Time between scans, at least 5 |
+| `HARVESTARR_PORT` | `8790` | Port |
+| `HARVESTARR_LOG_LEVEL` | `INFO` | Log level |
+
+## Monitoring
+
+| Path | Login | Meaning |
+|---|---|---|
+| `/ping`, `/healthz` | no | The process is up |
+| `/readyz` | no | The database and scheduler work |
+| `/api/v1/health/discovery` | API key | 503 when results are out of date |
+
+Send the API key from Settings > General as an `X-Api-Key` header.
+
+## Development
+
+See [CLAUDE.md](CLAUDE.md) for how the code is organised, [docs/plan.md](docs/plan.md) for
+the roadmap and [docs/adr](docs/adr) for why things are the way they are.
+
+## License
+
+GPL-3.0. Harvestarr builds on
+[Stream Harvestarr](https://github.com/ryakel/stream-harvestarr). It is not affiliated with
+the Sonarr, Radarr or Servarr projects. Icons are from Font Awesome Free (CC BY 4.0); the
+typeface is Roboto (OFL 1.1).
