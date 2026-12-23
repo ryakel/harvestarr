@@ -81,10 +81,6 @@ def add_import_routes(app: FastAPI, library: dict, root: str) -> None:
 
     app.state.run_import = run_import
 
-    @app.get("/api/v3/command/{command_id}")
-    def command_status(command_id: int) -> dict:
-        return {"id": command_id, "name": "ManualImport", "status": "completed"}
-
     @app.get("/api/v3/episodefile/{file_id}")
     def episode_file(file_id: int) -> dict:
         if file_id not in files:

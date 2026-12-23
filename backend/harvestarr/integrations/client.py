@@ -25,6 +25,10 @@ class UpstreamError(Exception):
     """The application could not be read completely."""
 
 
+class NotFoundError(UpstreamError):
+    """The application answered, and has no such thing."""
+
+
 class ReadOnlyTransport(httpx2.BaseTransport):
     def __init__(self, inner: httpx2.BaseTransport):
         self._inner = inner
@@ -94,6 +98,8 @@ class ArrClient:
             )
         if response.status_code == 401:
             raise UpstreamError("The API key was rejected")
+        if response.status_code == 404:
+            raise NotFoundError(f"{path} returned HTTP 404")
         if response.status_code != 200:
             raise UpstreamError(f"{path} returned HTTP {response.status_code}")
         try:

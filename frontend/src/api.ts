@@ -130,6 +130,8 @@ export interface Action {
   status: 'sending' | 'sent' | 'refused' | 'failed' | 'unknown';
   message: string | null;
   requestedAt: string;
+  grabbed: number | null;
+  pending: boolean;
 }
 
 export interface SystemStatus {
@@ -283,7 +285,11 @@ export function useScan() {
 }
 
 export const useHistory = () =>
-  useQuery({ queryKey: ['history'], queryFn: () => get<Action[]>('history') });
+  useQuery({
+    queryKey: ['history'],
+    queryFn: () => get<Action[]>('history'),
+    refetchInterval: (query) => (query.state.data?.some((row) => row.pending) ? 5000 : false),
+  });
 
 export function useSearch() {
   const client = useQueryClient();

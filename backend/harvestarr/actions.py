@@ -16,12 +16,13 @@ from .core.redaction import redact
 from .core.time import utcnow
 from .database.models import Action, Application, Download, Exclusion, Finding
 from .integrations.arr import ACQUISITION_TEXT
-from .integrations.client import UpstreamError
+from .integrations.client import NotFoundError, UpstreamError
 from .integrations.releases import Release, identify
 from .integrations.search import (
     SearchClient,
     UnknownOutcomeError,
     open_for_search,
+    search_result,
     search_running,
     still_missing,
 )
@@ -29,6 +30,7 @@ from .integrations.search import (
 logger = logging.getLogger(__name__)
 # A search takes a while to show up in the queue. Until then only we know about it.
 COOLDOWN = timedelta(minutes=10)
+FOLLOW_FOR = timedelta(hours=1)  # how long to ask how a search ended
 ACTIVE_DOWNLOAD = ("queued", "downloading", "importing")
 
 
@@ -237,11 +239,57 @@ class Searcher:
         if reason:
             return self._record(application, finding, "refused", reason, automatic=automatic)
 
+        command_id: int | None = None
+
         def start() -> tuple[bool, str]:
-            client.start_search(application.kind, finding.upstream_id)
+            nonlocal command_id
+            command_id = client.start_search(application.kind, finding.upstream_id)
             return True, f"{application.name} is searching its indexers"
 
-        return self.send(application, finding, start, automatic=automatic)
+        action = self.send(application, finding, start, automatic=automatic)
+        with self._sessions.begin() as session:
+            action = session.get(Action, action.id)
+            action.command_id = command_id
+        return action
+
+    def follow_up(self) -> None:
+        """Find out how the searches we started have ended. Only reads."""
+        with self._sessions() as session:
+            rows = session.execute(
+                select(Action, Application).join(Application).where(Action.command_id.is_not(None))
+            ).all()
+        unreachable = set()
+        for action, application in rows:
+            grabbed, done = None, True
+            if application.enabled and action.requested_at > utcnow() - FOLLOW_FOR:
+                if application.id in unreachable:
+                    continue
+                try:
+                    with self._client_factory(application) as client:
+                        done, grabbed = search_result(client, application.kind, action.command_id)
+                except NotFoundError:
+                    pass  # forgotten, so there is nothing more to learn
+                except UpstreamError:
+                    unreachable.add(application.id)
+                    continue
+            if not done:
+                continue
+            if grabbed:
+                what = "1 release" if grabbed == 1 else f"{grabbed} releases"
+                message = f"{application.name} sent {what} to its download client"
+            elif grabbed == 0:
+                message = (
+                    f"{application.name} searched, but downloaded nothing. "
+                    "Its own Interactive Search shows what there was, and why not"
+                )
+            else:
+                message = f"{application.name} did not say how the search ended"
+            with self._sessions.begin() as session:
+                session.execute(
+                    update(Action)
+                    .where(Action.id == action.id)
+                    .values(command_id=None, grabbed=grabbed, message=message)
+                )
 
     def send(
         self,

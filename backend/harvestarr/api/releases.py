@@ -86,4 +86,4 @@ def grab(body: GrabIn, request: Request) -> ActionOut:
     action = request.app.state.searcher.grab(*offer)
     if action is None:
         raise HTTPException(404, "No such item")
-    return ActionOut.model_validate(action)
+    return ActionOut.of(action)

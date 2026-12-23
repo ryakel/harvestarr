@@ -46,6 +46,8 @@ def create(kind: str, api_key: str = "demo", root: str = "/staging") -> FastAPI:
     app.state.mode = "none"
     app.state.pushed = []  # releases handed over
     app.state.commands = []
+    app.state.searches = {}
+    app.state.finds = 1  # releases per search
     app.state.requests = []  # (method, path), so tests can prove nothing was written
 
     @app.middleware("http")
@@ -141,10 +143,26 @@ def create(kind: str, api_key: str = "demo", root: str = "/staging") -> FastAPI:
         )
         if body.get("name") != name:
             raise HTTPException(400, "devarr only knows searches")
-        for item_id in body[field]:
+        for item_id in body[field] if app.state.finds else ():
             next_id = max((entry["id"] for entry in library["queue"]), default=0) + 1
             library["queue"].append({"id": next_id, key: item_id, "status": "downloading"})
-        return {"id": 1, "name": name, "status": "queued"}
+        command_id = 1000 + len(app.state.searches)
+        said = "Completed search for 1 movies." if kind == "radarr" else "Episode search completed."
+        app.state.searches[command_id] = {
+            "id": command_id,
+            "name": name,
+            "status": "completed",
+            "message": f"{said} {app.state.finds} reports downloaded.",
+        }
+        return {"id": command_id, "name": name, "status": "queued"}
+
+    @app.get("/api/v3/command/{command_id}")
+    def command_status(command_id: int) -> dict:
+        if command_id == 77:  # see imports.py
+            return {"id": command_id, "name": "ManualImport", "status": "completed"}
+        if command_id not in app.state.searches:
+            raise HTTPException(404)
+        return app.state.searches[command_id]
 
     if kind == "radarr":
 
