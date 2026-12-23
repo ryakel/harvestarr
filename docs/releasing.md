@@ -23,13 +23,15 @@ Commits from before this was introduced don't follow it. They are all part of v0
 
 ## Making a release
 
-1. On GitHub: Actions > Release > Run workflow, on `main`. This is a preview: it shows the version and its
-   notes, and runs every test, including those with real Sonarr, Radarr and Prowlarr.
-2. Run it again with Publish ticked. It repeats the tests, pushes the image to
-   `ghcr.io/ryakel/harvestarr` for amd64 and arm64, and only then adds the tag and the release.
+1. On GitHub: Actions > Release > Run workflow, on `main`. This is a rehearsal: it shows the version
+   and its notes, runs every test, including those with real Sonarr, Radarr and Prowlarr, and publishes
+   the image to a registry that disappears afterwards.
+2. Run it again with Publish ticked. It repeats all that, but pushes the image to
+   `ghcr.io/ryakel/harvestarr`, and then adds the tag and the release.
 
 The image gets three tags: `0.1.0`, `0.1` and `latest`. Leave Version empty unless you want to choose it,
-which is how 1.0.0 will come about. If publishing fails halfway, run it again.
+which is how 1.0.0 will come about. The last two move only after the pushed image has started on amd64
+and arm64. If publishing fails halfway, run it again.
 
 The version is not written in the source. A build that isn't a release calls itself `0.0.0-dev`.
 
