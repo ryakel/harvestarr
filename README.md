@@ -9,6 +9,7 @@ searches, grabs or imports. It never deletes anything in them, or changes what i
 - **Missing Episodes**: aired episodes with no file, including specials
 - **Incomplete Collections**: what you own, and what would complete each one
 - **Why?**: every item shows what was checked, what is uncertain and what you can do next
+- **Links**: open an item in Sonarr or Radarr, or Radarr's page for adding a movie it doesn't track
 - **Search**: once you allow it for an application, have Sonarr or Radarr look for an item.
   Harvestarr first rechecks the item and the queue, and lists every attempt in History
 - **Interactive Search**: see what your Prowlarr indexers have for an item and pick a release.
@@ -41,8 +42,10 @@ Prowlarr on port 19696 also has `indexer-paused`.
 
 ## Run it for real
 
+Download [docker-compose.yml](docker-compose.yml) into a new folder, and there:
+
     mkdir -p config
-    PUID=$(id -u) PGID=$(id -g) docker compose up -d --build
+    PUID=$(id -u) PGID=$(id -g) docker compose up -d
 
 Open http://127.0.0.1:8790 and create the login straight away: until you do, anyone who can
 reach the page can create it. Then add Sonarr and Radarr under Settings > Applications,

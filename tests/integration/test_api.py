@@ -277,3 +277,23 @@ def test_demo_mode_is_isolated(tmp_path, upstream):
         assert client.post("/api/v1/application/test", json=body).status_code == 403
     assert (tmp_path / "config" / "demo.db").exists()
     assert not (tmp_path / "config" / "harvestarr.db").exists()
+
+
+def test_items_link_to_their_page(library):
+    def link(kind, title):
+        path = f"/api/v1/wanted/{kind}?filter=all&query={title}"
+        return library.get(path).json()["records"][0]["link"]
+
+    radarr, sonarr = library.radarr.url, library.sonarr.url
+    assert link("episode", "Low Tide") == f"{sonarr}/series/harbor-lights"
+    assert link("movie", "Saltmarsh Rising") == f"{radarr}/movie/3003"
+    # Radarr doesn't track this one, so the link opens its page for adding it.
+    assert link("movie", "Edge of the Map") == f"{radarr}/add/new?term=tmdb:2003"
+
+    [app] = [a for a in library.get("/api/v1/application").json() if a["kind"] == "radarr"]
+    path = f"/api/v1/application/{app['id']}"
+    body = {"kind": "radarr", "name": "Radarr", "baseUrl": radarr}
+    assert library.put(path, json=body | {"externalUrl": "javascript:alert(1)"}).status_code == 422
+    changed = library.put(path, json=body | {"externalUrl": "https://example.test/radarr/"})
+    assert changed.json()["externalUrl"] == "https://example.test/radarr"
+    assert link("movie", "Saltmarsh Rising") == "https://example.test/radarr/movie/3003"

@@ -37,6 +37,8 @@ class Application(Base):
     kind: Mapped[str] = mapped_column(String(16))
     name: Mapped[str] = mapped_column(String(100), unique=True)
     base_url: Mapped[str]
+    # Where a browser finds it, if that differs.
+    external_url: Mapped[str | None]
     api_key: Mapped[str]
     enabled: Mapped[bool] = mapped_column(default=True)
     version: Mapped[str | None]
@@ -183,6 +185,7 @@ class Finding(Base):
     episode: Mapped[int | None]
     release_date: Mapped[datetime | None]
     runtime: Mapped[int | None]  # in minutes
+    page: Mapped[str | None]  # in the application's own interface
     reason: Mapped[str] = mapped_column(String(32))
     explanation: Mapped[str]
     monitored: Mapped[bool]

@@ -4,7 +4,7 @@ from collections.abc import Callable
 from datetime import datetime
 
 from ..discovery.types import Availability, DiscoveryResult, Evidence, FindingDraft, GroupDraft
-from .arr import ArrModel, QueueView, UtcDate, parse_list, read_queue, released_evidence
+from .arr import ArrModel, QueueView, UtcDate, page_of, parse_list, read_queue, released_evidence
 from .client import ArrClient, UpstreamError
 
 
@@ -21,6 +21,7 @@ class Movie(ArrModel):
     status: str
     is_available: bool
     sort_title: str | None = None
+    title_slug: str | None = None
     imdb_id: str | None = None
     year: int = 0
     has_file: bool | None = None
@@ -122,6 +123,7 @@ def _library_finding(
         year=movie.year or None,
         release_date=movie.home_release or movie.in_cinemas,
         upstream_id=movie.id,
+        page=page_of("movie", movie.title_slug),
         reason="missingFile",
         explanation="Radarr tracks this movie but has no file for it.",
         monitored=movie.monitored,
@@ -157,6 +159,7 @@ def _untracked_finding(
         title=movie.title,
         sort_title=_sort(movie.title, movie.sort_title),
         year=movie.year or None,
+        page=f"add/new?term=tmdb:{movie.tmdb_id}" if "tmdb" in ids else None,
         reason="notInLibrary",
         explanation=explanation,
         monitored=collection.monitored and not movie.is_excluded,

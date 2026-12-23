@@ -31,6 +31,7 @@ def test_radarr_discovery(real_radarr):
     assert found[tracked].availability == "available"
     assert (found[untracked].reason, found[untracked].monitored) == ("notInLibrary", False)
     assert found[untracked].group_key == found[tracked].group_key
+    assert found[tracked].page == f"movie/{BACK_TO_THE_FUTURE[1]}"
 
     # Radarr calls this available, because its minimum availability is "announced".
     assert found[f"tmdb:{AVATAR_5}"].availability == "unreleased"
@@ -40,6 +41,15 @@ def test_radarr_discovery(real_radarr):
 
     trilogy = next(g for g in result.groups if g.key == found[tracked].group_key)
     assert (trilogy.owned, trilogy.total) == (1, 3)
+
+
+def test_radarr_finds_an_untracked_movie_by_our_link(real_radarr):
+    page = by_key(scan(real_radarr))[f"tmdb:{BACK_TO_THE_FUTURE[2]}"].page
+    path, term = page.split("?term=")
+    assert path == "add/new"
+    # Its page for adding movies passes the term on to this.
+    [movie] = real_radarr.get("movie/lookup", term=term)
+    assert movie["tmdbId"] == BACK_TO_THE_FUTURE[2]
 
 
 def test_sonarr_discovery(real_sonarr):
@@ -52,6 +62,7 @@ def test_sonarr_discovery(real_sonarr):
     assert found[1, 3].availability == "available"
     assert found[1, 3].identity_confirmed
     assert found[1, 3].release_date.isoformat() == "2002-10-04T04:00:00+00:00"
+    assert found[1, 3].page == "series/firefly"
     assert (0, 1) in found, "specials are reported too"
 
     [series] = result.groups

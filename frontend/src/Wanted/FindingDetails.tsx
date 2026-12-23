@@ -17,7 +17,22 @@ export function FindingDetails({ finding, onClose }: { finding: Finding; onClose
       ? `${finding.groupTitle} - ${episodeNumber(finding)} - ${finding.title}`
       : `${finding.title}${finding.year ? ` (${finding.year})` : ''}`;
   return (
-    <Modal title={title} onClose={onClose}>
+    <Modal
+      title={title}
+      onClose={onClose}
+      footer={
+        <>
+          {finding.link && (
+            <a className="button push-left" href={finding.link} target="_blank" rel="noreferrer">
+              {finding.reason === 'notInLibrary' ? 'Add' : 'Open'} in {finding.applicationName}
+            </a>
+          )}
+          <button type="button" className="button" onClick={onClose}>
+            Close
+          </button>
+        </>
+      }
+    >
       <p>
         <Label tone={status.tone}>{status.text}</Label> {finding.explanation}
       </p>

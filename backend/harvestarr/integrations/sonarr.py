@@ -5,7 +5,15 @@ from datetime import datetime, timedelta
 
 from ..core.time import utcnow
 from ..discovery.types import Availability, DiscoveryResult, Evidence, FindingDraft, GroupDraft
-from .arr import ArrModel, QueueView, UtcDate, parse_list, read_queue, released_evidence
+from .arr import (
+    ArrModel,
+    QueueView,
+    UtcDate,
+    page_of,
+    parse_list,
+    read_queue,
+    released_evidence,
+)
 from .client import ArrClient, UpstreamError
 
 
@@ -19,6 +27,7 @@ class Series(ArrModel):
     monitored: bool
     tvdb_id: int = 0
     sort_title: str | None = None
+    title_slug: str | None = None
     status: str = "unknown"
     series_type: str = "standard"
     runtime: int = 0
@@ -100,6 +109,7 @@ def _finding(series: Series, episode: Episode, queue: QueueView, now: datetime) 
         episode=episode.episode_number,
         release_date=episode.air_date_utc,
         runtime=episode.runtime or series.runtime or None,
+        page=page_of("series", series.title_slug),
         upstream_id=episode.id,
         reason="missingFile",
         explanation="Sonarr tracks this episode but has no file for it.",

@@ -48,6 +48,7 @@ class FindingOut(ApiModel):
     can_search: bool
     can_stream: bool
     downloading: bool  # by Harvestarr itself
+    link: str | None  # to its page in the application
 
 
 class Page[T](ApiModel):
@@ -129,6 +130,7 @@ def _open(kind: str) -> Select:
             Finding,
             Application.name.label("application_name"),
             Application.kind.label("application_kind"),
+            func.coalesce(Application.external_url, Application.base_url).label("address"),
             excluded_now.label("excluded"),
             and_(Application.enabled, Application.allow_search).label("allow_search"),
             and_(Application.enabled, Application.allow_import, _has_stream).label("allow_stream"),
@@ -140,7 +142,7 @@ def _open(kind: str) -> Select:
 
 
 def _finding_out(row) -> FindingOut:
-    finding, name, kind, excluded, allow_search, allow_stream, downloading = row
+    finding, name, kind, address, excluded, allow_search, allow_stream, downloading = row
     free = blocked(finding) is None and not downloading
     values = {column.name: getattr(finding, column.name) for column in Finding.__table__.columns}
     return FindingOut(
@@ -151,6 +153,7 @@ def _finding_out(row) -> FindingOut:
         can_search=bool(allow_search) and free,
         can_stream=bool(allow_stream) and free,
         downloading=bool(downloading),
+        link=f"{address}/{finding.page}" if finding.page else None,
     )
 
 

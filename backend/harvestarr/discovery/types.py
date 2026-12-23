@@ -44,6 +44,7 @@ class FindingDraft:
     episode: int | None = None
     release_date: datetime | None = None
     runtime: int | None = None  # in minutes, as the application expects it
+    page: str | None = None  # where to deal with it in the application, below its address
 
 
 @dataclass(frozen=True)

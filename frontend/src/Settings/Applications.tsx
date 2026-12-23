@@ -70,6 +70,7 @@ function Editor({ application, onClose }: { application: Application | null; onC
           kind: application.kind,
           name: application.name,
           baseUrl: application.baseUrl,
+          externalUrl: application.externalUrl,
           enabled: application.enabled,
           allowSearch: application.allowSearch,
           allowImport: application.allowImport,
@@ -79,6 +80,7 @@ function Editor({ application, onClose }: { application: Application | null; onC
           kind: 'sonarr',
           name: 'Sonarr',
           baseUrl: '',
+          externalUrl: null,
           enabled: true,
           allowSearch: false,
           allowImport: false,
@@ -185,6 +187,16 @@ function Editor({ application, onClose }: { application: Application | null; onC
             onChange={(event) => set({ baseUrl: event.target.value })}
           />
           <small>Include the port and any URL base, such as http://server:8989/sonarr</small>
+        </label>
+        <label className="field">
+          <span>External URL</span>
+          <input
+            type="url"
+            placeholder={form.baseUrl}
+            value={form.externalUrl ?? ''}
+            onChange={(event) => set({ externalUrl: event.target.value || null })}
+          />
+          <small>For links, if your browser needs another address than Harvestarr does</small>
         </label>
         <label className="field">
           <span>API Key</span>

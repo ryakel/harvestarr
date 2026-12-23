@@ -38,6 +38,7 @@ export interface Finding {
   canSearch: boolean;
   canStream: boolean;
   downloading: boolean;
+  link: string | null;
 }
 
 export interface Page<T> {
@@ -64,6 +65,7 @@ export interface Application {
   kind: 'sonarr' | 'radarr';
   name: string;
   baseUrl: string;
+  externalUrl: string | null;
   enabled: boolean;
   version: string | null;
   allowSearch: boolean;
@@ -78,6 +80,7 @@ export interface ApplicationInput {
   kind: 'sonarr' | 'radarr';
   name: string;
   baseUrl: string;
+  externalUrl: string | null;
   apiKey?: string;
   enabled: boolean;
   allowSearch: boolean;
