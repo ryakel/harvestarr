@@ -6,6 +6,11 @@ from .arr import ArrModel, parse_list
 from .client import ArrClient, UpstreamError
 from .sonarr import Episode
 
+SAMPLE = (
+    ". It is much shorter than Sonarr expects of this episode. If it is the right video, import it "
+    "in Sonarr with Manual Import"
+)
+
 
 class _Entry(ArrModel):
     name: str
@@ -76,7 +81,9 @@ def review(
     if file.size != size:
         return None, "Sonarr sees a file of another size"
     if file.rejections:
-        return None, "Sonarr declined it: " + "; ".join(row.reason for row in file.rejections)
+        reasons = [row.reason for row in file.rejections]
+        advice = SAMPLE if "Sample" in reasons else ""
+        return None, "Sonarr declined it: " + "; ".join(reasons) + advice
     if file.series is None or [row.id for row in file.episodes] != [episode_id]:
         return None, "Sonarr takes it for something else"
     if file.quality is None:

@@ -169,7 +169,7 @@ def test_what_sonarr_objects_to_is_not_imported(setup):
     setup.server.state.rejections = ["Sample"]
     row = setup.run()
     assert row.status == "failed"
-    assert "Sonarr declined it: Sample" in row.message
+    assert "Sonarr declined it: Sample. It is much shorter" in row.message
     assert setup.writes == []
     assert list((setup.staging / row.folder).rglob("*.mkv"))  # kept for the user
     assert setup.downloader.remove(row.id)
