@@ -61,6 +61,7 @@ would change first. Stop Stream Harvestarr before you make streams automatic, or
 
 1. Give Harvestarr and Sonarr the same extra folder, writable by Harvestarr, and enter it as the
    Staging Folder under Settings > General. It must not be inside your library.
+   [How to set it up in Docker](docs/settings.md#staging-folder).
 2. Under Settings > Applications, turn on Allow Imports for Sonarr. If Sonarr sees the folder at
    another path, enter that path there.
 3. Under Settings > Streams, add a series and its channel or playlist. Test shows which missing
@@ -76,6 +77,8 @@ cookies file under Settings > Streams, or enter a username and password for site
 are allowed to.
 
 ### Settings
+
+[docs/settings.md](docs/settings.md) explains the General page and how to set up the staging folder.
 
 Almost everything is set in the interface. These environment variables remain. The first four are
 also under Settings > General, and setting one here locks it there.
