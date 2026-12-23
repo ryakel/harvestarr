@@ -5,6 +5,7 @@ import one video for one episode.
 """
 
 import json
+import re
 
 import httpx2
 
@@ -32,6 +33,7 @@ class CommandBody(ArrModel):
 class RunningCommand(ArrModel):
     name: str
     status: str
+    message: str | None = None
     body: CommandBody = CommandBody()
 
 
@@ -110,9 +112,14 @@ class SearchClient(ArrClient):
 
     guard = ActionTransport
 
-    def start_search(self, kind: str, upstream_id: int) -> None:
+    def start_search(self, kind: str, upstream_id: int) -> int | None:
+        """Return the id to follow it by, if there is one."""
         name, field = COMMANDS[kind]
-        self._send_once("api/v3/command", {"name": name, field: [upstream_id]})
+        response = self._send_once("api/v3/command", {"name": name, field: [upstream_id]})
+        try:
+            return int(response.json()["id"])
+        except ValueError, KeyError, TypeError:
+            return None  # it was accepted, and that is what counts
 
     def push_release(self, release: Release) -> tuple[bool, str]:
         """Hand over a release. Return whether it was taken, and what was said about it."""
@@ -174,6 +181,21 @@ def open_for_search(client: SearchClient, kind: str) -> QueueView:
     """Confirm the application is the expected one, and read its queue as it is now."""
     check_identity(client, kind)
     return read_queue(client, "movie_id" if kind == "radarr" else "episode_id")
+
+
+def search_result(client: ArrClient, kind: str, command_id: int) -> tuple[bool, int | None]:
+    """Whether a search has ended, and how many releases it sent to a download client.
+
+    That number is only in the text the application shows its own users.
+    """
+    row = client.get(f"api/v3/command/{command_id}")
+    [command] = parse_list(RunningCommand, [row], "command")
+    if command.name != COMMANDS[kind][0]:
+        return True, None
+    if command.status in ("queued", "started"):
+        return False, None
+    said = re.search(r"(\d+) reports? downloaded", command.message or "")
+    return True, int(said[1]) if said and command.status == "completed" else None
 
 
 def search_running(client: SearchClient, kind: str, upstream_id: int) -> bool:

@@ -6,7 +6,12 @@ from conftest import AVATAR_5, BACK_TO_THE_FUTURE, FIREFLY, LOOSE_MOVIE, docker,
 from harvestarr.integrations import client as client_module
 from harvestarr.integrations import discover
 from harvestarr.integrations.client import ArrClient, UpstreamError
-from harvestarr.integrations.search import SearchClient, open_for_search, still_missing
+from harvestarr.integrations.search import (
+    SearchClient,
+    open_for_search,
+    search_result,
+    still_missing,
+)
 
 
 def scan(app, kind=None, url=None, api_key=None):
@@ -130,7 +135,7 @@ def test_a_search_is_accepted_and_changes_nothing_else(app):
     with SearchClient(app.url, app.api_key) as client:
         open_for_search(client, app.kind)
         assert still_missing(client, app.kind, finding.upstream_id, expected) is None
-        client.start_search(app.kind, finding.upstream_id)
+        command_id = client.start_search(app.kind, finding.upstream_id)
 
     def finished():
         return next(
@@ -145,6 +150,8 @@ def test_a_search_is_accepted_and_changes_nothing_else(app):
         )
 
     assert wait_until(finished, "the search to finish")["trigger"] == "manual"
+    with ArrClient(app.url, app.api_key) as client:  # it has no indexers, so it finds nothing
+        assert search_result(client, app.kind, command_id) == (True, 0)
     after = app.get(path)
     assert (after["monitored"], after["hasFile"]) == (False, False)
     assert {k for k in before if before[k] != after.get(k)} <= {"lastSearchTime"}

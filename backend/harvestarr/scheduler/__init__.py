@@ -2,6 +2,7 @@
 
 import logging
 import threading
+from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from sqlalchemy import select
@@ -16,10 +17,17 @@ RETRY_AFTER_FAILURE = timedelta(minutes=5)
 
 
 class Scheduler:
-    def __init__(self, sessions: sessionmaker[Session], scanner: Scanner, interval: timedelta):
+    def __init__(
+        self,
+        sessions: sessionmaker[Session],
+        scanner: Scanner,
+        interval: timedelta,
+        chore: Callable[[], None] = lambda: None,
+    ):
         self._sessions = sessions
         self._scanner = scanner
         self.interval = interval
+        self._chore = chore  # something small to do on every pass
         self._wake = threading.Event()
         # application id -> what asked for it, and whether to accept an empty library
         self._requests: dict[int, tuple[str, bool]] = {}
@@ -80,6 +88,7 @@ class Scheduler:
             self._wake.clear()
             try:
                 self._tick()
+                self._chore()
             except Exception:
                 logger.exception("Scheduler pass failed; trying again shortly")
             self._wake.wait(timeout=15)

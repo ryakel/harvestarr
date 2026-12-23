@@ -269,6 +269,9 @@ class Action(Base):
     release_title: Mapped[str | None]  # for a grab or an import
     message: Mapped[str | None]
     requested_at: Mapped[datetime]
+    # The search in the application, until we know how it ended.
+    command_id: Mapped[int | None]
+    grabbed: Mapped[int | None]  # how many releases that search sent to a download client
     # Whether Harvestarr did it by itself, for a stream set to automatic.
     automatic: Mapped[bool] = mapped_column(default=False, server_default=false())
 

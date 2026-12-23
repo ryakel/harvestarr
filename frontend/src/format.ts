@@ -30,11 +30,16 @@ export const episodeNumber = (finding: Finding) =>
 
 export type Tone = 'default' | 'info' | 'success' | 'warning' | 'danger' | 'queue';
 
-export function actionStatus({ kind, status }: Action): { text: string; tone: Tone } {
+export function actionStatus({ kind, status, grabbed }: Action): { text: string; tone: Tone } {
   switch (status) {
     case 'sending':
       return { text: 'Sending', tone: 'info' };
     case 'sent':
+      if (kind === 'search' && grabbed !== null) {
+        return grabbed
+          ? { text: 'Release Grabbed', tone: 'success' }
+          : { text: 'Nothing Downloaded', tone: 'warning' };
+      }
       return {
         text: { search: 'Search Started', grab: 'Accepted', import: 'Imported' }[kind],
         tone: 'success',

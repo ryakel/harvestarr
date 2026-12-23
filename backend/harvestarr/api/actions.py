@@ -21,6 +21,14 @@ class ActionOut(ApiModel):
     message: str | None
     requested_at: datetime
     automatic: bool
+    grabbed: int | None  # by a search, once it has ended
+    pending: bool  # whether we are waiting to hear how it ended
+
+    @classmethod
+    def of(cls, action: Action) -> ActionOut:
+        names = set(cls.model_fields) - {"pending"}
+        values = {name: getattr(action, name) for name in names}
+        return cls(**values, pending=action.command_id is not None)
 
 
 class SearchIn(ApiModel):
@@ -32,10 +40,10 @@ class SearchIn(ApiModel):
 def search(body: SearchIn, request: Request) -> list[ActionOut]:
     """Ask Sonarr or Radarr to search. Refusals are results too, not errors."""
     actions = request.app.state.searcher.search(body.finding_ids)
-    return [ActionOut.model_validate(action) for action in actions]
+    return [ActionOut.of(action) for action in actions]
 
 
 @router.get("/history")
 def history(db: Db) -> list[ActionOut]:
     rows = db.scalars(select(Action).order_by(Action.id.desc()).limit(200))
-    return [ActionOut.model_validate(row) for row in rows]
+    return [ActionOut.of(row) for row in rows]

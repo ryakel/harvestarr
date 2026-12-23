@@ -167,6 +167,7 @@ def test_searching_is_opt_in(page, library):
     page.get_by_role("link", name="Activity").click()
     page.get_by_role("link", name="History").click()
     expect(page.get_by_role("row").filter(has_text="Glass Harbor (2024)")).to_have_count(2)
+    expect(page.get_by_text("Release Grabbed")).to_be_visible(timeout=30_000)
 
 
 def test_interactive_search(page, library, upstream):

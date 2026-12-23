@@ -1,5 +1,7 @@
 """Searching: off by default, rechecked, sent once, and always recorded."""
 
+from datetime import timedelta
+
 import httpx2
 import pytest
 from sqlalchemy import select
@@ -200,3 +202,82 @@ def test_nothing_but_a_single_search_can_be_sent(method, path, body):
     client = SearchClient("http://arr.test", "k", transport=httpx2.MockTransport(fail))
     with client, pytest.raises(UpstreamError, match="not a permitted action"):
         client._http.request(method, f"api/v3/{path}", json=body)
+
+
+@pytest.mark.parametrize(
+    ("kind", "title", "finds", "says"),
+    [
+        ("radarr", "Glass Harbor", 1, "sent 1 release to"),
+        ("sonarr", "Low Tide", 2, "sent 2 releases to"),
+        ("sonarr", "Low Tide", 0, "downloaded nothing"),
+    ],
+)
+def test_how_a_search_ended(ready, searcher, find, sessions, kind, title, finds, says):
+    server = ready(kind)
+    server.state.finds = finds
+    [action] = searcher.search([find(title)])
+    [running] = server.state.searches.values()
+
+    def now():
+        with sessions() as session:
+            return session.get(Action, action.id)
+
+    running["status"] = "started"
+    searcher.follow_up()
+    assert now().command_id and now().grabbed is None
+
+    server.state.mode = "offline"
+    running["status"] = "completed"
+    searcher.follow_up()
+    assert now().command_id  # so it asks again
+
+    server.state.mode = "none"
+    searcher.follow_up()
+    assert (now().command_id, now().grabbed, now().status) == (None, finds, "sent")
+    assert says in now().message
+    server.state.requests.clear()
+    searcher.follow_up()
+    assert server.state.requests == []
+
+
+@pytest.mark.parametrize(
+    "ended",
+    [
+        {"status": "failed", "message": "1 reports downloaded"},
+        {"message": "Completed"},
+        {"message": None},
+        {"name": "RefreshMovie"},  # the id was given to something else
+    ],
+)
+def test_a_search_that_does_not_say_how_it_ended(ready, searcher, find, sessions, ended):
+    server = ready("radarr")
+    [action] = searcher.search([find("Glass Harbor")])
+    server.state.searches[action.command_id] |= ended
+    searcher.follow_up()
+    with sessions() as session:
+        action = session.get(Action, action.id)
+    assert (action.command_id, action.grabbed) == (None, None)
+    assert "did not say" in action.message
+
+
+def test_a_search_is_not_followed_forever(ready, searcher, find, sessions):
+    server = ready("radarr")
+    [action] = searcher.search([find("Glass Harbor")])
+    with sessions.begin() as session:
+        session.get(Action, action.id).requested_at -= timedelta(hours=2)
+    server.state.requests.clear()
+    searcher.follow_up()
+    assert server.state.requests == []
+    with sessions() as session:
+        assert session.get(Action, action.id).command_id is None
+
+
+def test_a_forgotten_search_does_not_hold_up_the_others(ready, searcher, find, sessions):
+    server = ready("sonarr")
+    actions = searcher.search([find("Low Tide"), find("Mile Marker Zero")])
+    assert [action.status for action in actions] == ["sent", "sent"]
+    del server.state.searches[actions[0].command_id]
+    searcher.follow_up()
+    with sessions() as session:
+        assert [session.get(Action, a.id).grabbed for a in actions] == [None, 1]
+        assert not session.scalar(select(Action).where(Action.command_id.is_not(None)))

@@ -111,7 +111,8 @@ def create_app(settings: Settings | None = None, site=None) -> FastAPI:
         scanner.recover_interrupted()
         searcher = Searcher(sessions, import_series=settings.import_series_set)
         searcher.recover_interrupted()
-        scheduler = Scheduler(sessions, scanner, timedelta(minutes=settings.scan_interval_minutes))
+        interval = timedelta(minutes=settings.scan_interval_minutes)
+        scheduler = Scheduler(sessions, scanner, interval, searcher.follow_up)
         app.state.engine = engine
         app.state.sessions = sessions
         app.state.scheduler = scheduler
