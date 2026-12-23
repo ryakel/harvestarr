@@ -21,6 +21,7 @@ What you exclude or snooze is left out. The first scan of an application is sile
 |---|---|---|
 | Discord | In the channel's settings, under Integrations > Webhooks, copy the webhook's URL | None |
 | ntfy | The topic, such as `https://ntfy.sh/my-topic` | An access token, if the topic needs one |
+| Pushover | None. Enter your user key, or a group key, instead | An application token. Create an application for Harvestarr on [pushover.net](https://pushover.net) to get one |
 | Webhook | Any address that takes a POST | Sent as `Authorization: Bearer`, if you enter one |
 
 On ntfy.sh, anyone who knows a topic's name can read it, so choose one that can't be guessed.
@@ -36,5 +37,7 @@ A webhook receives:
 ## Good to know
 
 - Messages contain titles from your library, and go to the service you chose.
-- The URL can hold a secret, so Harvestarr never shows it again, only its host.
+- The URL can hold a secret, so Harvestarr never shows it again, only its host. It never shows tokens or your
+  Pushover user key again either.
 - If the service is down, Harvestarr tries three times. Then the message is lost, and System > Status says so.
+  It doesn't repeat what Pushover refuses, such as a wrong key, because Pushover blocks senders that do.

@@ -325,7 +325,7 @@ export interface Source {
 export const useSources = () =>
   useQuery({ queryKey: ['sources'], queryFn: () => get<Source[]>('source') });
 
-export type NotificationKind = 'discord' | 'ntfy' | 'webhook';
+export type NotificationKind = 'discord' | 'ntfy' | 'pushover' | 'webhook';
 
 export interface Notification {
   id: number;

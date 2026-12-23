@@ -18,7 +18,7 @@ Every Phase 1 acceptance criterion has a test:
 
 ## Next
 
-Pushover notifications, then Library and poster views. The Calendar is done: it shows what the last scan
+Library and poster views. The Calendar is done: it shows what the last scan
 found missing or upcoming, so it asks Sonarr and Radarr for nothing more, and leaves out what has arrived.
 
 ## Phase 2: review and native actions

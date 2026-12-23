@@ -25,6 +25,8 @@ GRACE = timedelta(hours=24)
 FAILURES = 2  # in a row, before an application counts as unreachable. One is often a restart
 LISTED = 10
 MAX_LENGTH = 1800  # Discord allows 2000
+PUSHOVER = "https://api.pushover.net/1/messages.json"
+PUSHOVER_LENGTH = 1024
 EVENTS = {"missing": "on_missing", "imported": "on_import", "problem": "on_problem"}
 
 
@@ -50,9 +52,18 @@ def validate_url(kind: str, url: str) -> str:
     return url
 
 
-def _payload(kind: str, url: str, event: str, title: str, text: str) -> tuple[str, dict]:
+def _payload(
+    kind: str,
+    url: str,
+    token: str | None,
+    user_key: str | None,
+    event: str,
+    title: str,
+    text: str,
+) -> tuple[str, dict]:
     """Return where to send it, and what. Titles come from others, so they must stay just text."""
-    text = text if len(text) <= MAX_LENGTH else text[: MAX_LENGTH - 1] + "…"
+    longest = PUSHOVER_LENGTH if kind == "pushover" else MAX_LENGTH
+    text = text if len(text) <= longest else text[: longest - 1] + "…"
     title = title[:150]
     if kind == "discord":
         content = f"**{title}**\n{text}"
@@ -60,6 +71,8 @@ def _payload(kind: str, url: str, event: str, title: str, text: str) -> tuple[st
     if kind == "ntfy":
         server, topic = url.rstrip("/").rsplit("/", 1)
         return server, {"topic": topic, "title": title, "message": text or title}
+    if kind == "pushover":
+        return url, {"token": token, "user": user_key, "title": title, "message": text or title}
     return url, {"event": event, "title": title, "message": text}
 
 
@@ -70,11 +83,13 @@ def deliver(
     event: str,
     title: str,
     text: str,
+    user_key: str | None = None,
     attempts: int = 1,
     wait: Callable[[float], object] = lambda _seconds: None,
 ) -> None:
-    address, body = _payload(kind, url, event, title, text)
-    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    address, body = _payload(kind, url, token, user_key, event, title, text)
+    pushover = kind == "pushover"
+    headers = {"Authorization": f"Bearer {token}"} if token and not pushover else {}
     for attempt in range(1, attempts + 1):
         again = True
         try:
@@ -84,6 +99,14 @@ def deliver(
                 return
             problem = f"It answered with HTTP {status}"
             again = status == 429 or status >= 500
+            if pushover and 400 <= status < 500:
+                # Repeating a refused message gets us blocked. Here, 429 lasts until next month.
+                again = False
+                problem = (
+                    "This month's messages are used up"
+                    if status == 429
+                    else "Pushover refused it. Check the application token and the user key"
+                )
         except httpx2.ConnectError:
             problem = "Could not connect"
         except httpx2.HTTPError as error:
@@ -248,6 +271,7 @@ class Notifier:
                     event,
                     title,
                     text,
+                    user_key=target.user_key,
                     attempts=3,
                     wait=self._stopping.wait,
                 )

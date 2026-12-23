@@ -148,6 +148,29 @@ def test_notifications(page, library, tmp_path):
     expect(card).to_have_count(0)
 
 
+def test_pushover_asks_for_its_keys_instead_of_a_url(page, library, tmp_path):
+    page.goto(f"{library.url}/settings/notifications")
+    page.get_by_role("button", name="Add notification").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Type").select_option("pushover")
+    expect(dialog.get_by_label("Name")).to_have_value("Pushover")
+    expect(dialog.get_by_label("URL")).to_have_count(0)
+    expect(dialog.get_by_role("button", name="Send Test")).to_be_disabled()
+    dialog.get_by_label("User Key").fill("short")
+    dialog.get_by_label("Application Token").fill("a" * 30)
+    dialog.get_by_role("button", name="Save").click()
+    expect(dialog.get_by_role("alert")).to_contain_text("Enter the user key")
+    page.screenshot(path=tmp_path / "pushover.png")
+    dialog.get_by_label("User Key").fill("u" * 30)
+    dialog.get_by_role("button", name="Save").click()
+    page.get_by_role("button", name="Pushover").click()
+    expect(dialog.get_by_label("User Key")).to_have_attribute("placeholder", "Unchanged")
+    dialog.get_by_label("Imported").uncheck()
+    dialog.get_by_role("button", name="Save").click()
+    expect(dialog).to_have_count(0)
+    expect(page.get_by_role("button", name="Pushover")).not_to_contain_text("Imported")
+
+
 def test_collections(page, library):
     page.goto(f"{library.url}/wanted/collections")
     expect(page.get_by_role("progressbar", name="2 of 3 movies in your library")).not_to_have_count(
