@@ -51,6 +51,8 @@ def page(chrome):
 
     page.on("console", on_console)
     yield page
+    # A handler may still be answering a request when its test ends.
+    page.unroute_all(behavior="ignoreErrors")
     context.close()
     assert problems == []
 

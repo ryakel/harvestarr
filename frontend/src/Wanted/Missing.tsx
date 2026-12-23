@@ -162,7 +162,8 @@ const DEFAULT_SORT: Record<'movie' | 'episode', Sort> = {
 
 export function Missing({ kind }: { kind: 'movie' | 'episode' }) {
   const noun = kind === 'movie' ? 'movies' : 'episodes';
-  const [filter, setFilter] = useStored(`${kind}.filter`, 'wanted');
+  // Not remembered: a visit starts with what can be acted on now.
+  const [filter, setFilter] = useState('wanted');
   const [sort, setSort] = useStored(`${kind}.sort`, DEFAULT_SORT[kind]);
   const [pageSize, setPageSize] = useStored(`${kind}.pageSize`, 20);
   const [specials, setSpecials] = useStored(`${kind}.specials`, true);

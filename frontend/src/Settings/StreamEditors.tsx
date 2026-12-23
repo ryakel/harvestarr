@@ -162,6 +162,12 @@ export function StreamEditor({ stream, onClose }: { stream: Stream | null; onClo
     mutationFn: () => request<StreamTest>('POST', 'stream/test', { ...form, id: stream?.id }),
   });
   const service = services?.find((row) => row.id === form.serviceId);
+  // Until the lists are here, don't let the browser object to what is already saved.
+  const loading = form.serviceId !== null && !services;
+  const relative = !!service?.url || loading;
+  const unlisted =
+    stream &&
+    !series?.some((row) => row.applicationId === stream.applicationId && row.key === stream.seriesKey);
   return (
     <EditorModal
       title={stream ? `Edit ${stream.seriesTitle}` : 'Add Stream'}
@@ -192,6 +198,9 @@ export function StreamEditor({ stream, onClose }: { stream: Stream | null; onClo
           <option value="" disabled>
             Choose a series
           </option>
+          {unlisted && (
+            <option value={`${stream.applicationId}/${stream.seriesKey}`}>{stream.seriesTitle}</option>
+          )}
           {series?.map((row) => (
             <option
               key={`${row.applicationId}/${row.key}`}
@@ -248,8 +257,8 @@ export function StreamEditor({ stream, onClose }: { stream: Stream | null; onClo
       <label className="field">
         <span>URL</span>
         <input
-          required={!service?.url}
-          type={service?.url ? 'text' : 'url'}
+          required={!relative}
+          type={relative ? 'text' : 'url'}
           placeholder={service?.url ? '@channel' : 'https://www.youtube.com/@channel'}
           value={form.url}
           onChange={(event) => set({ url: event.target.value })}
