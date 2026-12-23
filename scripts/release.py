@@ -1,6 +1,6 @@
 """Commit messages in Angular's format, and the version that follows from them.
 
-    python scripts/release.py check BASE HEAD    exit 1 if a commit or $PR_TITLE is written otherwise
+    python scripts/release.py check BASE HEAD    exit 1 if a commit or $PR_TITLE is not in it
     python scripts/release.py next [VERSION]     the next version and its notes, for GitHub Actions
 
 Needs nothing but Python and git. See docs/releasing.md.
