@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Index, String, UniqueConstraint, false
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, String, UniqueConstraint, false, true
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
 
@@ -202,6 +202,8 @@ class Finding(Base):
     first_seen_at: Mapped[datetime]
     last_seen_at: Mapped[datetime]
     resolved_at: Mapped[datetime | None]
+    # Whether the user has been told of it. What was found before there were notifications counts.
+    announced: Mapped[bool] = mapped_column(default=False, server_default=true())
 
 
 class MediaGroup(Base):
@@ -304,6 +306,23 @@ class Download(Base):
     message: Mapped[str | None]
     created_at: Mapped[datetime]
     finished_at: Mapped[datetime | None]
+
+
+class Notification(Base):
+    """Somewhere to send messages, and which ones."""
+
+    __tablename__ = "notifications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16))  # discord | ntfy | webhook
+    name: Mapped[str] = mapped_column(String(100), unique=True)
+    url: Mapped[str]  # can hold a secret
+    token: Mapped[str | None]
+    enabled: Mapped[bool] = mapped_column(default=True)
+    on_missing: Mapped[bool] = mapped_column(default=True)
+    on_import: Mapped[bool] = mapped_column(default=True)
+    on_problem: Mapped[bool] = mapped_column(default=True)
+    last_error: Mapped[str | None]
 
 
 class AuthState(Base):

@@ -125,6 +125,29 @@ def test_snoozing(page, library, tmp_path):
     expect(page.get_by_role("heading", name="The Cartographer Collection")).to_have_count(0)
 
 
+def test_notifications(page, library, tmp_path):
+    page.goto(f"{library.url}/settings/notifications")
+    page.get_by_role("button", name="Add notification").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Type").select_option("ntfy")
+    expect(dialog.get_by_label("Name")).to_have_value("ntfy")
+    # Nothing listens on this port.
+    dialog.get_by_label("URL").fill("http://127.0.0.1:9/secret-topic")
+    dialog.get_by_role("button", name="Send Test").click()
+    expect(dialog).to_contain_text("Could not connect")
+    dialog.get_by_label("Imported").uncheck()
+    page.screenshot(path=tmp_path / "editor.png")
+    dialog.get_by_role("button", name="Save").click()
+    card = page.get_by_role("button", name="ntfy")
+    expect(card).to_contain_text("127.0.0.1")
+    expect(card).not_to_contain_text("Imported")
+    expect(page.locator("body")).not_to_contain_text("secret-topic")
+    page.screenshot(path=tmp_path / "page.png")
+    card.click()
+    dialog.get_by_role("button", name="Delete").click()
+    expect(card).to_have_count(0)
+
+
 def test_collections(page, library):
     page.goto(f"{library.url}/wanted/collections")
     expect(page.get_by_role("progressbar", name="2 of 3 movies in your library")).not_to_have_count(

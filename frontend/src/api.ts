@@ -312,6 +312,25 @@ export interface Source {
 export const useSources = () =>
   useQuery({ queryKey: ['sources'], queryFn: () => get<Source[]>('source') });
 
+export type NotificationKind = 'discord' | 'ntfy' | 'webhook';
+
+export interface Notification {
+  id: number;
+  kind: NotificationKind;
+  name: string;
+  /** All that is shown of the URL, which can hold a secret. */
+  host: string;
+  hasToken: boolean;
+  enabled: boolean;
+  onMissing: boolean;
+  onImport: boolean;
+  onProblem: boolean;
+  lastError: string | null;
+}
+
+export const useNotifications = () =>
+  useQuery({ queryKey: ['notifications'], queryFn: () => get<Notification[]>('notification') });
+
 export interface Release {
   /** Absent when it can't be grabbed on its own. */
   id: string | null;

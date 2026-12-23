@@ -70,6 +70,7 @@ function useSections(): Section[] {
         { title: 'Applications', to: '/settings/applications' },
         { title: 'Sources', to: '/settings/sources' },
         { title: 'Streams', to: '/settings/streams' },
+        { title: 'Notifications', to: '/settings/notifications' },
         { title: 'General', to: '/settings/general' },
         { title: 'UI', to: '/settings/ui' },
       ],

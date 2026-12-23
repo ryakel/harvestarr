@@ -41,6 +41,7 @@ def reconcile(
             added += 1
         elif row.resolved_at is not None:
             added += 1
+            row.announced = False  # missing again is news again
         for name, value in values.items():
             setattr(row, name, value)
         row.last_seen_at = now

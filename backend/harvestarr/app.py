@@ -20,6 +20,7 @@ from .api import (
     downloads,
     general,
     legacy,
+    notifications,
     releases,
     sources,
     stream_settings,
@@ -35,6 +36,7 @@ from .core.settings import Settings, get_settings
 from .database.models import ALL_MOVIES, Application, Source, Stream
 from .database.session import make_engine, make_sessions, migrate
 from .discovery.scan import Scanner
+from .notifications import Notifier
 from .releases import Offers
 from .scheduler import Scheduler
 from .streaming.automatic import Automatic
@@ -124,6 +126,8 @@ def create_app(settings: Settings | None = None, site=None) -> FastAPI:
         app.state.sessions = sessions
         app.state.scheduler = scheduler
         app.state.searcher = searcher
+        notifier = Notifier(sessions)
+        app.state.notifier = notifier
         streaming = site or (DemoSite() if settings.demo else _yt_dlp(settings, sessions))
         app.state.videos = Videos(streaming)
         downloader = Downloader(
@@ -133,6 +137,7 @@ def create_app(settings: Settings | None = None, site=None) -> FastAPI:
             settings.staging_dir,
             imported=lambda application_id: scheduler.request([application_id], trigger="import"),
             lock_file=settings.lock_file,
+            finished=notifier.downloaded,
         )
         downloader.recover_interrupted()
         app.state.downloader = downloader
@@ -141,12 +146,15 @@ def create_app(settings: Settings | None = None, site=None) -> FastAPI:
         app.state.site = streaming
 
         def scanned(application_id: int, trigger: str) -> None:
+            notifier.scanned(application_id)
             # An import only confirms what we did. Checking after each would repeat the searches.
             if trigger != "import":
                 automatic.request(application_id)
 
         scanner.scanned = scanned
+        scanner.failed = notifier.scan_failed
         general.apply(app)
+        notifier.run()
         scheduler.start()
         downloader.run()
         automatic.run()
@@ -154,6 +162,7 @@ def create_app(settings: Settings | None = None, site=None) -> FastAPI:
         automatic.stop()
         downloader.stop()
         scheduler.stop()
+        notifier.stop()
         engine.dispose()
 
     base = settings.url_base
@@ -180,6 +189,7 @@ def create_app(settings: Settings | None = None, site=None) -> FastAPI:
     protected.include_router(sources.router)
     protected.include_router(releases.router)
     protected.include_router(general.router)
+    protected.include_router(notifications.router)
     protected.include_router(legacy.router)
     protected.include_router(cookies.router)
     protected.include_router(stream_settings.router)

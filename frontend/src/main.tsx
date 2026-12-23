@@ -15,6 +15,7 @@ import { History } from './Activity/History';
 import { Queue } from './Activity/Queue';
 import { applyTheme, storedTheme } from './preferences';
 import { Applications } from './Settings/Applications';
+import { Notifications } from './Settings/Notifications';
 import { Sources } from './Settings/Sources';
 import { Streams } from './Settings/Streams';
 import { General, UiSettings } from './Settings/General';
@@ -61,6 +62,7 @@ function App() {
         <Route path="/settings/applications" element={<Applications />} />
         <Route path="/settings/sources" element={<Sources />} />
         <Route path="/settings/streams" element={<Streams />} />
+        <Route path="/settings/notifications" element={<Notifications />} />
         <Route path="/settings/general" element={<General />} />
         <Route path="/settings/ui" element={<UiSettings />} />
         <Route path="/system/status" element={<Status />} />
