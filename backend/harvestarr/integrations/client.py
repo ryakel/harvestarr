@@ -12,7 +12,7 @@ import time
 from typing import Any
 from urllib.parse import urlsplit
 
-import httpx
+import httpx2
 
 from ..core.redaction import redact
 
@@ -25,11 +25,11 @@ class UpstreamError(Exception):
     """The application could not be read completely."""
 
 
-class ReadOnlyTransport(httpx.BaseTransport):
-    def __init__(self, inner: httpx.BaseTransport):
+class ReadOnlyTransport(httpx2.BaseTransport):
+    def __init__(self, inner: httpx2.BaseTransport):
         self._inner = inner
 
-    def handle_request(self, request: httpx.Request) -> httpx.Response:
+    def handle_request(self, request: httpx2.Request) -> httpx2.Response:
         if request.method != "GET":
             raise UpstreamError(
                 f"Refused {request.method} {request.url.path}: not a permitted action"
@@ -62,7 +62,7 @@ class ArrClient:
         base_url: str,
         api_key: str,
         *,
-        transport: httpx.BaseTransport | None = None,
+        transport: httpx2.BaseTransport | None = None,
         attempts: int = 3,
         backoff: float = 0.5,
         timeout: float = 60,
@@ -70,13 +70,13 @@ class ArrClient:
         self.base_url = validate_base_url(base_url)
         self._attempts = attempts
         self._backoff = backoff
-        self._http = httpx.Client(
+        self._http = httpx2.Client(
             base_url=self.base_url + "/",
             headers={"X-Api-Key": api_key, "Accept": "application/json"},
-            timeout=httpx.Timeout(timeout, connect=10),
+            timeout=httpx2.Timeout(timeout, connect=10),
             # A redirect here means a wrong URL base or a login page.
             follow_redirects=False,
-            transport=self.guard(transport or httpx.HTTPTransport()),
+            transport=self.guard(transport or httpx2.HTTPTransport()),
         )
 
     def __enter__(self) -> ArrClient:
@@ -128,12 +128,12 @@ class ArrClient:
                 break
         raise UpstreamError(f"{path} was incomplete: read {len(records)} of {total} records")
 
-    def _send(self, path: str, params: dict) -> httpx.Response:
+    def _send(self, path: str, params: dict) -> httpx2.Response:
         for attempt in range(1, self._attempts + 1):
             last = attempt == self._attempts
             try:
                 response = self._http.get(path.lstrip("/"), params=params)
-            except httpx.HTTPError as error:
+            except httpx2.HTTPError as error:
                 if last:
                     detail = redact(error) or type(error).__name__
                     raise UpstreamError(f"Could not connect: {detail}") from error

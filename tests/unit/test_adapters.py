@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 
-import httpx
+import httpx2
 import pytest
 
 from harvestarr.integrations.client import ArrClient, UpstreamError
@@ -18,14 +18,14 @@ def run(discover, queue=(), health=(), log=(), **routes):
     def handler(request):
         path = request.url.path.rsplit("/", 1)[-1]
         if path == "queue":
-            return httpx.Response(200, json={"totalRecords": len(queue), "records": list(queue)})
+            return httpx2.Response(200, json={"totalRecords": len(queue), "records": list(queue)})
         if path == "health":
-            return httpx.Response(200, json=list(health))
+            return httpx2.Response(200, json=list(health))
         if path == "log":
-            return httpx.Response(200, json={"totalRecords": len(log), "records": list(log)})
-        return httpx.Response(200, json=routes[path])
+            return httpx2.Response(200, json={"totalRecords": len(log), "records": list(log)})
+        return httpx2.Response(200, json=routes[path])
 
-    transport = httpx.MockTransport(handler)
+    transport = httpx2.MockTransport(handler)
     with ArrClient("http://arr.test", "k", transport=transport, backoff=0) as client:
         return discover(client, lambda: False)
 

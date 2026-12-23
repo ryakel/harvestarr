@@ -1,6 +1,6 @@
 """Searching: off by default, rechecked, sent once, and always recorded."""
 
-import httpx
+import httpx2
 import pytest
 from sqlalchemy import select
 
@@ -137,11 +137,11 @@ def test_a_lost_reply_is_not_retried_and_not_called_a_failure(ready, sessions, f
     server = ready("radarr")
     sent = []
 
-    class LosesReplies(httpx.HTTPTransport):
+    class LosesReplies(httpx2.HTTPTransport):
         def handle_request(self, request):
             if request.method == "POST":
                 sent.append(request)
-                raise httpx.ReadTimeout("timed out")
+                raise httpx2.ReadTimeout("timed out")
             return super().handle_request(request)
 
     searcher = Searcher(
@@ -197,6 +197,6 @@ def test_nothing_but_a_single_search_can_be_sent(method, path, body):
     def fail(request):
         raise AssertionError("must not leave the process")
 
-    client = SearchClient("http://arr.test", "k", transport=httpx.MockTransport(fail))
+    client = SearchClient("http://arr.test", "k", transport=httpx2.MockTransport(fail))
     with client, pytest.raises(UpstreamError, match="not a permitted action"):
         client._http.request(method, f"api/v3/{path}", json=body)

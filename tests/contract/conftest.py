@@ -12,7 +12,7 @@ import time
 import uuid
 from pathlib import Path
 
-import httpx
+import httpx2
 import pytest
 
 IMAGES = {
@@ -44,7 +44,7 @@ def wait_until(check, what: str, seconds: float = 90):
         try:
             if result := check():
                 return result
-        except httpx.HTTPError, KeyError:
+        except httpx2.HTTPError, KeyError:
             pass
         if time.monotonic() > deadline:
             raise AssertionError(f"Timed out waiting for {what}")
@@ -84,7 +84,7 @@ class RealApp:
         )  # fmt: skip
         self.root = f"http://{docker('port', self.name, str(PORTS[kind])).splitlines()[0]}"
         self.url = self.root + base
-        self.http = httpx.Client(
+        self.http = httpx2.Client(
             base_url=f"{self.url}/api/v3/", headers={"X-Api-Key": self.api_key}, timeout=60
         )
         wait_until(lambda: self.http.get("system/status").status_code == 200, f"{kind} to start")
@@ -214,7 +214,7 @@ class RealProwlarr:
         )  # fmt: skip
         self.url = f"http://{self.name}:9696"
         self.root = f"http://{docker('port', self.name, '9696').splitlines()[0]}"
-        http = httpx.Client(
+        http = httpx2.Client(
             base_url=f"{self.root}/api/v1/", headers={"X-Api-Key": self.api_key}, timeout=60
         )
         wait_until(lambda: http.get("system/status").status_code == 200, "prowlarr to start")

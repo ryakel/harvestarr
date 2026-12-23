@@ -2,7 +2,7 @@
 
 import time
 
-import httpx
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from test_api import LOGIN, add, make
@@ -189,6 +189,6 @@ def test_only_a_plain_release_can_be_pushed(path, body):
     def fail(request):
         raise AssertionError("must not leave the process")
 
-    client = SearchClient("http://arr.test", "k", transport=httpx.MockTransport(fail))
+    client = SearchClient("http://arr.test", "k", transport=httpx2.MockTransport(fail))
     with client, pytest.raises(UpstreamError, match="not a permitted action"):
         client._http.post(f"api/v3/{path}", json=body)

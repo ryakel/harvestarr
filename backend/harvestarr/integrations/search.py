@@ -6,7 +6,7 @@ import one video for one episode.
 
 import json
 
-import httpx
+import httpx2
 
 from ..core.redaction import redact
 from .arr import ArrModel, QueueView, check_identity, parse_list, read_queue
@@ -39,7 +39,7 @@ class UnknownOutcomeError(UpstreamError):
     """The request was sent, but we cannot tell whether it was accepted."""
 
 
-def _is_search(request: httpx.Request) -> bool:
+def _is_search(request: httpx2.Request) -> bool:
     if request.method != "POST" or not request.url.path.endswith("/api/v3/command"):
         return False
     try:
@@ -56,7 +56,7 @@ def _is_search(request: httpx.Request) -> bool:
 PUSH_FIELDS = {"title", "protocol", "publishDate", "size", "indexer"}
 
 
-def _is_push(request: httpx.Request) -> bool:
+def _is_push(request: httpx2.Request) -> bool:
     if request.method != "POST" or not request.url.path.endswith("/api/v3/release/push"):
         return False
     try:
@@ -81,7 +81,7 @@ IMPORT_FIELDS = {
 }
 
 
-def _is_import(request: httpx.Request) -> bool:
+def _is_import(request: httpx2.Request) -> bool:
     """One file for one episode. Copied, so whatever happens Sonarr never touches our file."""
     if request.method != "POST" or not request.url.path.endswith("/api/v3/command"):
         return False
@@ -99,7 +99,7 @@ def _is_import(request: httpx.Request) -> bool:
 
 
 class ActionTransport(ReadOnlyTransport):
-    def handle_request(self, request: httpx.Request) -> httpx.Response:
+    def handle_request(self, request: httpx2.Request) -> httpx2.Response:
         if _is_search(request) or _is_push(request) or _is_import(request):
             return self._inner.handle_request(request)
         return super().handle_request(request)
@@ -150,13 +150,13 @@ class SearchClient(ArrClient):
         except (ValueError, KeyError, TypeError) as error:
             raise UnknownOutcomeError("The reply made no sense, so it may be importing") from error
 
-    def _send_once(self, path: str, body: dict) -> httpx.Response:
+    def _send_once(self, path: str, body: dict) -> httpx2.Response:
         """Never retried, because a lost reply may hide a success."""
         try:
             response = self._http.post(path, json=body)
-        except (httpx.ConnectError, httpx.ConnectTimeout) as error:
+        except (httpx2.ConnectError, httpx2.ConnectTimeout) as error:
             raise UpstreamError(f"Could not connect: {redact(error)}") from error
-        except httpx.HTTPError as error:
+        except httpx2.HTTPError as error:
             raise UnknownOutcomeError(
                 f"No reply, so it may or may not have started: "
                 f"{redact(error) or type(error).__name__}"
