@@ -22,6 +22,11 @@ const KINDS: Record<NotificationKind, { label: string; placeholder: string; hint
     placeholder: 'https://ntfy.sh/my-topic',
     hint: 'On ntfy.sh, anyone who knows the topic can read it, so choose one that can’t be guessed',
   },
+  pushover: {
+    label: 'Pushover',
+    placeholder: '',
+    hint: '',
+  },
   webhook: {
     label: 'Webhook',
     placeholder: 'https://example.com/hook',
@@ -109,12 +114,18 @@ function Editor({ saved, onClose }: { saved: Notification | null; onClose: () =>
   });
   const [url, setUrl] = useState('');
   const [token, setToken] = useState('');
+  const [userKey, setUserKey] = useState('');
   const [dropToken, setDropToken] = useState(false);
   const set = (changes: Partial<typeof form>) => setForm({ ...form, ...changes });
+  const pushover = form.kind === 'pushover';
+  // What is stored for Pushover is of no use to another type, and the other way around.
+  const kept = saved && pushover === (saved.kind === 'pushover') ? saved : null;
+  const optionalToken = form.kind === 'ntfy' || form.kind === 'webhook';
   const body = {
     ...form,
-    url: url || undefined,
-    token: form.kind === 'discord' || dropToken ? '' : token || undefined,
+    url: pushover ? undefined : url || undefined,
+    token: form.kind === 'discord' || (optionalToken && dropToken) ? '' : token || undefined,
+    userKey: pushover ? userKey || undefined : undefined,
   };
   const done = async () => {
     await client.invalidateQueries({ queryKey: ['notifications'] });
@@ -157,7 +168,7 @@ function Editor({ saved, onClose }: { saved: Notification | null; onClose: () =>
             type="button"
             className="button"
             onClick={() => test.mutate()}
-            disabled={test.isPending || !(saved || url)}
+            disabled={test.isPending || !(kept || (pushover ? token && userKey : url))}
           >
             {test.isPending ? 'Sending…' : 'Send Test'}
           </button>
@@ -208,33 +219,62 @@ function Editor({ saved, onClose }: { saved: Notification | null; onClose: () =>
             onChange={(event) => set({ name: event.target.value })}
           />
         </label>
-        <label className="field">
-          <span>URL</span>
-          <input
-            type="url"
-            autoComplete="off"
-            required={!saved}
-            placeholder={saved ? `Unchanged (${saved.host})` : kind.placeholder}
-            value={url}
-            onChange={(event) => setUrl(event.target.value)}
-          />
-          <small>{kind.hint}</small>
-        </label>
-        {form.kind !== 'discord' && (
+        {pushover ? (
+          <>
+            <label className="field">
+              <span>User Key</span>
+              <input
+                type="password"
+                autoComplete="off"
+                required={!kept}
+                placeholder={kept ? 'Unchanged' : ''}
+                value={userKey}
+                onChange={(event) => setUserKey(event.target.value.trim())}
+              />
+              <small>On your Pushover page after you log in. A group key works too</small>
+            </label>
+            <label className="field">
+              <span>Application Token</span>
+              <input
+                type="password"
+                autoComplete="off"
+                required={!kept}
+                placeholder={kept ? 'Unchanged' : ''}
+                value={token}
+                onChange={(event) => setToken(event.target.value.trim())}
+              />
+              <small>Create an application for Harvestarr on the same page to get one</small>
+            </label>
+          </>
+        ) : (
+          <label className="field">
+            <span>URL</span>
+            <input
+              type="url"
+              autoComplete="off"
+              required={!kept}
+              placeholder={kept ? `Unchanged (${kept.host})` : kind.placeholder}
+              value={url}
+              onChange={(event) => setUrl(event.target.value)}
+            />
+            <small>{kind.hint}</small>
+          </label>
+        )}
+        {optionalToken && (
           <label className="field">
             <span>Token</span>
             <input
               type="password"
               autoComplete="off"
               disabled={dropToken}
-              placeholder={saved?.hasToken ? 'Unchanged' : ''}
+              placeholder={kept?.hasToken ? 'Unchanged' : ''}
               value={token}
               onChange={(event) => setToken(event.target.value)}
             />
             <small>Only if the service asks for one</small>
           </label>
         )}
-        {form.kind !== 'discord' && saved?.hasToken && (
+        {optionalToken && kept?.hasToken && (
           <label className="check">
             <input
               type="checkbox"

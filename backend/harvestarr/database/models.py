@@ -314,10 +314,11 @@ class Notification(Base):
     __tablename__ = "notifications"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    kind: Mapped[str] = mapped_column(String(16))  # discord | ntfy | webhook
+    kind: Mapped[str] = mapped_column(String(16))  # discord | ntfy | pushover | webhook
     name: Mapped[str] = mapped_column(String(100), unique=True)
     url: Mapped[str]  # can hold a secret
     token: Mapped[str | None]
+    user_key: Mapped[str | None]  # who Pushover sends it to, also a secret
     enabled: Mapped[bool] = mapped_column(default=True)
     on_missing: Mapped[bool] = mapped_column(default=True)
     on_import: Mapped[bool] = mapped_column(default=True)

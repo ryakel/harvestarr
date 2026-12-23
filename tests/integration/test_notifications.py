@@ -1,6 +1,7 @@
 """What the user is told, when, and what never leaves."""
 
 from datetime import timedelta
+from functools import partial
 
 import pytest
 from fastapi import FastAPI, Request, Response
@@ -246,6 +247,61 @@ def test_trying_again(inbox, answers, sent, arrives):
     except DeliveryError:
         arrived = False
     assert (len(inbox.messages), arrived) == (sent, arrives)  # and a redirect is not followed
+
+
+USER, APP = "u" * 30, "a" * 30
+
+
+def test_pushover(inbox):
+    send = partial(deliver, "pushover", f"{inbox.url}/1", APP, "missing", user_key=USER)
+    send("T", "<b>text</b>")
+    send("T", "x" * 5000)
+    send("T", "")
+    first, long, empty = [body for _, body in inbox.messages]
+    assert first == {"token": APP, "user": USER, "title": "T", "message": "<b>text</b>"}
+    assert len(long["message"]) == 1024
+    assert empty["message"] == "T"  # it refuses an empty one
+    assert inbox.tokens == [None] * 3
+
+
+@pytest.mark.parametrize(
+    ("answers", "sent", "problem"),
+    [([400], 1, "Check the application token"), ([429], 1, "used up"), ([500, 200], 2, None)],
+)
+def test_pushover_is_not_asked_again_after_a_refusal(inbox, answers, sent, problem):
+    inbox.answers = list(answers)
+    send = partial(deliver, "pushover", f"{inbox.url}/1", APP, "test", "T", "t", USER, attempts=3)
+    if problem:
+        with pytest.raises(DeliveryError, match=problem):
+            send()
+    else:
+        send()
+    assert len(inbox.messages) == sent
+
+
+def test_setting_up_pushover(library, inbox, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(notifications, "PUSHOVER", f"{inbox.url}/1/messages.json")
+    path = "/api/v1/notification"
+    body = {"kind": "pushover", "name": "Phone", "token": APP, "userKey": USER}
+    for wrong in ({"token": None}, {"userKey": None}, {"userKey": "short"}):
+        assert library.post(path, json=body | wrong).status_code == 400
+    # The address is fixed, so the keys can't be sent elsewhere.
+    made = library.post(path, json=body | {"url": f"{inbox.url}/elsewhere"})
+    assert made.status_code == 201
+    assert USER not in made.text
+    assert APP not in made.text
+    one = made.json()["id"]
+    edit = {"kind": "pushover", "name": "Phone", "id": one}
+    assert library.post(f"{path}/test", json=edit).status_code == 204
+    [(address, sent)] = inbox.messages
+    assert (address, sent["user"], sent["token"]) == ("1/messages.json", USER, APP)
+
+    # Another type starts from nothing.
+    hook = {"kind": "webhook", "name": "Phone"}
+    assert library.put(f"{path}/{one}", json=hook).status_code == 400
+    moved = library.put(f"{path}/{one}", json=hook | {"url": f"{inbox.url}/hook"})
+    assert moved.json()["hasToken"] is False
+    assert library.put(f"{path}/{one}", json=edit).status_code == 400
 
 
 @pytest.mark.parametrize(
