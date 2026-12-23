@@ -44,9 +44,7 @@ class ApplicationIn(ApiModel):
     import_path: Annotated[str, Field(max_length=500)] | None = None
 
     @model_validator(mode="after")
-    def _sonarr_only(self):
-        if self.allow_import and self.kind != "sonarr":
-            raise ValueError("Only Sonarr can import videos")
+    def _tidy_path(self):
         self.import_path = (self.import_path or "").strip() or None
         return self
 

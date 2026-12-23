@@ -31,7 +31,8 @@ through Prowlarr, handing the chosen release to Sonarr or Radarr (`docs/adr/0006
 ## Phase 3: streaming acquisition
 
 Built, with what Stream Harvestarr can do: see [ADR 7](adr/0007-streaming.md) for what was kept and
-what changed. Automatic downloads are off until turned on for a stream.
+what changed. Automatic downloads are off until turned on for a stream. Movies can come from a stream too,
+but only on a click.
 
 ## Later
 

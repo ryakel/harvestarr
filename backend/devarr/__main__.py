@@ -86,6 +86,7 @@ def create(kind: str, api_key: str = "demo", root: str = "/staging") -> FastAPI:
         return HTMLResponse(f"<title>Demo</title><p>The demo has no {kind.capitalize()} pages.")
 
     add_release_routes(app, kind, library)
+    add_import_routes(app, library, root)
 
     @app.get("/api/v3/system/status")
     def status() -> dict:
@@ -134,7 +135,7 @@ def create(kind: str, api_key: str = "demo", root: str = "/staging") -> FastAPI:
     @app.post("/api/v3/command", status_code=201)
     def command(body: dict) -> dict:
         """Accept a search and pretend it found something at once, or import a file."""
-        if kind == "sonarr" and body.get("name") == "ManualImport":
+        if body.get("name") == "ManualImport":
             return app.state.run_import(body)
         name, field, key = (
             ("MoviesSearch", "movieIds", "movieId")
@@ -179,7 +180,6 @@ def create(kind: str, api_key: str = "demo", root: str = "/staging") -> FastAPI:
             return rows("collections")
 
     else:
-        add_import_routes(app, library, root)
 
         @app.get("/api/v3/episode/{episode_id}")
         def episode(episode_id: int) -> dict:
@@ -213,7 +213,9 @@ def main() -> None:
             create(kind, root=root), host=args.host, port=port, log_level="warning"
         )
         threading.Thread(target=uvicorn.Server(config).run, daemon=True).start()
-    uvicorn.run(create("radarr"), host=args.host, port=args.radarr_port, log_level="warning")
+    uvicorn.run(
+        create("radarr", root=root), host=args.host, port=args.radarr_port, log_level="warning"
+    )
 
 
 if __name__ == "__main__":

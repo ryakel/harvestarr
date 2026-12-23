@@ -32,7 +32,7 @@ from .api.deps import require_auth
 from .core.auth import get_auth
 from .core.ratelimit import AttemptLimiter
 from .core.settings import Settings, get_settings
-from .database.models import Application, Source, Stream
+from .database.models import ALL_MOVIES, Application, Source, Stream
 from .database.session import make_engine, make_sessions, migrate
 from .discovery.scan import Scanner
 from .releases import Offers
@@ -70,7 +70,7 @@ def _seed_demo(sessions, settings: Settings) -> None:
                 session.add(row)
             row.base_url = url
             row.allow_search = True
-            row.allow_import = kind == "sonarr" and settings.staging_dir is not None
+            row.allow_import = settings.staging_dir is not None
             if row.allow_import:
                 _seed_demo_stream(session, row)
         source = session.scalar(select(Source))
@@ -80,18 +80,25 @@ def _seed_demo(sessions, settings: Settings) -> None:
         source.base_url = settings.demo_prowlarr_url
 
 
-def _seed_demo_stream(session, sonarr: Application) -> None:
+def _seed_demo_stream(session, app: Application) -> None:
     session.flush()
-    if session.scalar(select(Stream)) is None:
-        session.add(
-            Stream(
-                application_id=sonarr.id,
-                series_key="tvdb-series:400001",
-                series_title="Harbor Lights",
-                url="https://www.youtube.com/@harborlights-demo",
-                require="Harbor Lights",
-            )
+    if session.scalar(select(Stream).where(Stream.application_id == app.id)) is not None:
+        return
+    if app.kind == "radarr":
+        stream = Stream(
+            series_key=ALL_MOVIES,
+            series_title="All Movies",
+            url="https://www.youtube.com/@films-demo",
         )
+    else:
+        stream = Stream(
+            series_key="tvdb-series:400001",
+            series_title="Harbor Lights",
+            url="https://www.youtube.com/@harborlights-demo",
+            require="Harbor Lights",
+        )
+    stream.application_id = app.id
+    session.add(stream)
 
 
 def create_app(settings: Settings | None = None, site=None) -> FastAPI:

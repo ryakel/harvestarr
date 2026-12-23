@@ -1,6 +1,6 @@
-# 7. Downloading episodes from streaming sites
+# 7. Downloading from streaming sites
 
-**Status: built. Importing into Sonarr is a new permitted write.**
+**Status: built. Importing into Sonarr, and later into Radarr, are permitted writes.**
 
 Stream Harvestarr matches a series to a YouTube channel or playlist and downloads missing
 episodes straight into the library. This brings that into Harvestarr with a safer last step.
@@ -62,6 +62,17 @@ made of a made-up file, and the import must come to the same. Imported streams a
 unless the user says so, Allow Imports stays off, and nothing is added twice. Sites in the file are
 added to the allowed ones, which the preview shows. The file isn't kept.
 
+**Movies.** A stream can also be for every movie that one Radarr lacks, with a channel or playlist
+where films are. It takes the same path, with every check, and Radarr imports the file. What differs:
+
+- **Only on a click.** Such a stream can't be automatic. A film's title is often a common word, and
+  a wrong match would be filed as the film.
+- **Its own matching rules**, because a stream isn't about one title. The title must be there as
+  whole words. A year in the video's title must be the film's, give or take one. The length must be
+  between 75% and 150% of what Radarr expects, checked in the list and again after the download.
+- **Only movies in Radarr.** One that it doesn't track has to be added there first.
+- `HARVESTARR_IMPORT_SERIES`, if set, rules out every movie.
+
 **Slowing down.** When a site says so, everything waits, and longer each time until a download
 works. Three refusals (403) in a row also pause everything, for 15 minutes. Queued downloads wait.
 
@@ -70,7 +81,7 @@ checks and replaces an existing file. Steps 2 and 4 are therefore ours to do.
 
 **Tested with real Sonarr** 4.0.6 and 4.0.20 (`tests/contract/test_importing.py`): a video is copied
 into the library, one much shorter than the episode is declined as a sample, and a file that
-vanishes before the import is not mistaken for a success.
+vanishes before the import is not mistaken for a success. The first two also with real Radarr.
 
 **Limits.**
 
@@ -79,4 +90,4 @@ vanishes before the import is not mistaken for a success.
 - A match by title can be the wrong video. `ffprobe` and Sonarr judge the file, not its content.
   With automatic on, nobody looks first.
 - One download at a time. A restart ends the current one. Only automatic ones are tried again.
-- Movies are not supported.
+- Not every film has a length in Radarr. Then only its title and year are compared.

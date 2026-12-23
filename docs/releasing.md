@@ -1,6 +1,6 @@
 # Releasing
 
-**There is no release yet.** The first one is v0.1.0, and only the owner decides when.
+Only the owner decides when there is a release. [All of them](https://github.com/ryakel/harvestarr/releases).
 
 ## Commit messages
 
@@ -30,7 +30,7 @@ Commits from before this was introduced don't follow it. They are all part of v0
    `ghcr.io/ryakel/harvestarr`, and then adds the tag and the release.
 
 The image gets three tags: `0.1.0`, `0.1` and `latest`. Leave Version empty unless you want to choose it,
-which is how 1.0.0 will come about. The last two move only after the pushed image has started on amd64
+which is how 1.0.0 will come about, and how small features can go into a patch version. The last two move only after the pushed image has started on amd64
 and arm64. If publishing fails halfway, run it again.
 
 The version is not written in the source. A build that isn't a release calls itself `0.0.0-dev`.

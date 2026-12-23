@@ -3,13 +3,20 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import Field
-from sqlalchemy import select
+from sqlalchemy import and_, select
 
 from ..core.time import utcnow
-from ..database.models import Application, Finding, MediaGroup, Stream, StreamService
+from ..database.models import (
+    ALL_MOVIES,
+    Application,
+    Finding,
+    MediaGroup,
+    Stream,
+    StreamService,
+)
 from ..streaming.config import GROUPS, full_url, resolve
 from ..streaming.site import StreamError
-from ..streaming.videos import pick
+from ..streaming.videos import pick, sought
 from .deps import ApiModel, Config, Db, not_in_demo
 from .stream_settings import Prefer, SettingsIn, Text, checked, find_service, password_for
 
@@ -50,9 +57,10 @@ class SeriesOut(ApiModel):
     title: str
 
 
-class EpisodeTest(ApiModel):
-    season: int
-    episode: int
+class ItemTest(ApiModel):
+    season: int | None
+    episode: int | None
+    year: int | None
     title: str
     videos: list[str]
 
@@ -60,7 +68,7 @@ class EpisodeTest(ApiModel):
 class TestOut(ApiModel):
     videos: int
     examples: list[str]
-    episodes: list[EpisodeTest]
+    items: list[ItemTest]
 
 
 def _find(db: Db, stream_id: int) -> Stream:
@@ -70,7 +78,15 @@ def _find(db: Db, stream_id: int) -> Stream:
     return stream
 
 
-def _series(db: Db, body: StreamIn) -> MediaGroup:
+def _title(db: Db, body: StreamIn) -> str:
+    """What the stream is for. Raises if there is no such thing."""
+    if body.series_key == ALL_MOVIES:
+        application = db.get(Application, body.application_id)
+        if application is None or application.kind != "radarr":
+            raise HTTPException(404, "No such Radarr")
+        if body.automatic:
+            raise HTTPException(400, "Movies are only downloaded when you pick a video")
+        return "All Movies"
     series = db.scalar(
         select(MediaGroup).where(
             MediaGroup.application_id == body.application_id,
@@ -80,7 +96,7 @@ def _series(db: Db, body: StreamIn) -> MediaGroup:
     )
     if series is None:
         raise HTTPException(404, "No such series. Scan again first")
-    return series
+    return series.title
 
 
 def _apply(
@@ -91,7 +107,7 @@ def _apply(
         raise HTTPException(400, "Choose the shared settings to use")
     body.url = body.url.strip()
     url = checked(full_url(body.url, service.url if service else None), config)
-    title = _series(db, body).title
+    title = _title(db, body)
     old_url = ""
     if stored is not None:
         old = db.get(StreamService, stored.service_id) if stored.service_id else None
@@ -167,7 +183,18 @@ def list_series(db: Db) -> list[SeriesOut]:
         .where(MediaGroup.kind == "series")
         .order_by(MediaGroup.sort_title, MediaGroup.id)
     )
+    movies = db.scalars(
+        select(Application).where(Application.kind == "radarr").order_by(Application.name)
+    )
     return [
+        SeriesOut(
+            application_id=application.id,
+            application_name=application.name,
+            key=ALL_MOVIES,
+            title="All Movies",
+        )
+        for application in movies
+    ] + [
         SeriesOut(
             application_id=group.application_id,
             application_name=name,
@@ -197,20 +224,26 @@ def delete(stream_id: int, db: Db) -> None:
 
 @router.post("/test")
 def test(body: TestIn, request: Request, db: Db, config: Config) -> TestOut:
-    """Read the videos, and show which missing episodes these rules would find among them."""
+    """Read the videos, and show which missing items these rules would find among them."""
     stream = Stream()
     stored = _find(db, body.id) if body.id is not None else None
     stream = resolve(stream, _apply(db, config, stream, body, stored))
-    missing = db.execute(
-        select(Finding.season, Finding.episode, Finding.title)
+    if body.series_key == ALL_MOVIES:
+        covered = and_(Finding.kind == "movie", Finding.reason == "missingFile")
+        released = Finding.availability != "unreleased"
+    else:
+        covered = Finding.group_key == body.series_key
+        released = Finding.release_date <= utcnow()
+    missing = db.scalars(
+        select(Finding)
         .where(
             Finding.application_id == body.application_id,
-            Finding.group_key == body.series_key,
+            covered,
             Finding.resolved_at.is_(None),
-            Finding.release_date <= utcnow(),
+            released,
         )
-        .order_by(Finding.season, Finding.episode)
-        .limit(200)
+        .order_by(Finding.season, Finding.episode, Finding.sort_title)
+        .limit(500)
     ).all()
     db.close()  # don't hold the database while waiting for the site
     try:
@@ -220,13 +253,14 @@ def test(body: TestIn, request: Request, db: Db, config: Config) -> TestOut:
     return TestOut(
         videos=len(videos),
         examples=[video.title for video in videos[:5]],
-        episodes=[
-            EpisodeTest(
-                season=season,
-                episode=episode,
-                title=title,
-                videos=[video.title for video in pick(stream, title, videos)][:5],
+        items=[
+            ItemTest(
+                season=row.season,
+                episode=row.episode,
+                year=row.year,
+                title=row.title,
+                videos=[video.title for video in pick(stream, sought(row), videos)][:5],
             )
-            for season, episode, title in missing
+            for row in missing
         ],
     )

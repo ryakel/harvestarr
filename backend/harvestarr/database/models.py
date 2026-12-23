@@ -48,7 +48,7 @@ class Application(Base):
     empty_library_held: Mapped[bool] = mapped_column(default=False)
     # Whether a user may start searches in it from Harvestarr.
     allow_search: Mapped[bool] = mapped_column(default=False, server_default=false())
-    # Whether a user may have it import videos that Harvestarr downloaded. Sonarr only.
+    # Whether a user may have it import videos that Harvestarr downloaded.
     allow_import: Mapped[bool] = mapped_column(default=False, server_default=false())
     # The staging folder as this application sees it, if that differs.
     import_path: Mapped[str | None]
@@ -112,10 +112,14 @@ class StreamService(StreamSettings, Base):
     url: Mapped[str | None]
 
 
+ALL_MOVIES = "movies"  # stands in for the series of a stream that is for movies
+
+
 class Stream(StreamSettings, Base):
     """Where the videos of a series are, and how to recognise its episodes there.
 
     A series can have several, such as a playlist for each season. The oldest goes first.
+    In Radarr, a stream is for every movie it lacks, and series_key is ALL_MOVIES.
     """
 
     __tablename__ = "streams"

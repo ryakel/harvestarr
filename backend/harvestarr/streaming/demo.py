@@ -13,6 +13,8 @@ TITLES = (
     "Harbor Lights: Behind the Scenes",
     "Slow Tide Rising | Coastal Music",
     "Harbor Lights - Season 3 Trailer",
+    "Glass Harbor (2024) Full Movie",
+    "Return to Saltmarsh | Full Movie",
 )
 
 

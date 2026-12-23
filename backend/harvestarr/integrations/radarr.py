@@ -24,6 +24,7 @@ class Movie(ArrModel):
     title_slug: str | None = None
     imdb_id: str | None = None
     year: int = 0
+    runtime: int = 0  # in minutes
     has_file: bool | None = None
     movie_file_id: int | None = None
     in_cinemas: UtcDate | None = None
@@ -122,6 +123,7 @@ def _library_finding(
         sort_title=_sort(movie.title, movie.sort_title),
         year=movie.year or None,
         release_date=movie.home_release or movie.in_cinemas,
+        runtime=movie.runtime or None,
         upstream_id=movie.id,
         page=page_of("movie", movie.title_slug),
         reason="missingFile",

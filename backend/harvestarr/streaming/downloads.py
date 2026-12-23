@@ -1,4 +1,4 @@
-"""Download a video, check it, and have Sonarr import it.
+"""Download a video, check it, and have Sonarr or Radarr import it.
 
 One at a time, in one background thread. Nothing is retried by itself.
 """
@@ -43,6 +43,7 @@ from ..integrations.search import (
 )
 from .config import StreamConfig, resolve
 from .site import DownloadOptions, StoppedError, StreamError, Video, file_name
+from .videos import plausible
 
 logger = logging.getLogger(__name__)
 VIDEO_TYPES = (".mkv", ".mp4", ".webm", ".avi", ".flv", ".mov")
@@ -181,7 +182,7 @@ class Downloader:
             return self._progress if self._current == download_id else None
 
     def cancel(self, download_id: int) -> bool:
-        """Stop it, unless Sonarr may already be importing it."""
+        """Stop it, unless it may already be being imported."""
         with self._sessions.begin() as session:
             queued = session.execute(
                 update(Download)
@@ -224,7 +225,10 @@ class Downloader:
                 self._delete_folder(row.folder)
             for row in session.scalars(select(Download).where(Download.status == "importing")):
                 row.status, row.finished_at = "unknown", utcnow()
-                row.message = "Harvestarr stopped during the import. See whether Sonarr has it"
+                row.message = (
+                    "Harvestarr stopped during the import. "
+                    f"See whether {row.application_name} has it"
+                )
                 row.kept = True
 
     def run(self) -> None:
@@ -345,9 +349,7 @@ class Downloader:
         with self._sessions() as session:
             finding, application = self._load(session, row.finding_id)
             stream = self._stream(session, row.stream_id)
-        name = file_name(
-            f"{finding.group_title} - S{finding.season:02}E{finding.episode:02} - {finding.title}"
-        )
+        name = file_name(item_name(finding))
         folder = self._folder(row.folder) / name
         try:
             folder.parent.mkdir()
@@ -369,14 +371,20 @@ class Downloader:
             self._on_progress,
         )
         self._on_progress(1)
-        video = self._validate(folder, name, expected)
+        runtime = finding.runtime if finding.kind == "movie" else None
+        video = self._validate(folder, name, expected, runtime)
 
         with self._client_factory(application) as client:
             try:
                 self._check(client, application, finding, row.automatic)
                 size = video.stat().st_size
                 file, reason = review(
-                    client, join(theirs, name), video.name, size, finding.upstream_id
+                    client,
+                    application.kind,
+                    join(theirs, name),
+                    video.name,
+                    size,
+                    finding.upstream_id,
                 )
             except (RefusedError, UpstreamError) as error:
                 file, reason = None, str(error)
@@ -400,7 +408,7 @@ class Downloader:
     def _check(
         self, client: SearchClient, application: Application, finding: Finding, automatic: bool
     ) -> None:
-        """Raise unless the episode still needs a file, going by Sonarr's own word."""
+        """Raise unless it still needs a file, going by the application's own word."""
         with self._sessions() as session:
             fresh = session.get(Application, application.id)
             if fresh is None or not fresh.enabled or not fresh.allow_import:
@@ -414,7 +422,9 @@ class Downloader:
             raise RefusedError(f"{application.name} is searching for it")
 
     @staticmethod
-    def _validate(folder: Path, name: str, expected: float | None) -> Path:
+    def _validate(
+        folder: Path, name: str, expected: float | None, runtime: int | None = None
+    ) -> Path:
         videos = [path for path in folder.iterdir() if path.suffix in VIDEO_TYPES]
         if len(videos) != 1 or videos[0].is_symlink() or not videos[0].is_file():
             raise StreamError("The download did not produce one video")
@@ -422,6 +432,10 @@ class Downloader:
         if expected and abs(length - expected) > max(15, expected * 0.05):
             raise StreamError(
                 f"The download is {length:.0f} seconds long, but the site says {expected:.0f}"
+            )
+        if not plausible(length, runtime):
+            raise StreamError(
+                f"The download is {length / 60:.0f} minutes long, but the movie is {runtime}"
             )
         for path in folder.iterdir():
             if path != videos[0]:
@@ -442,7 +456,7 @@ class Downloader:
             while not command_done(client, command):
                 if time.monotonic() > deadline or self._stopping.wait(self._poll):
                     raise UnknownOutcomeError(f"{application.name} had not finished importing it")
-            if has_our_file(client, finding.upstream_id, size):
+            if has_our_file(client, application.kind, finding.upstream_id, size):
                 return True, f"{application.name} imported it"
         except UnknownOutcomeError:
             raise

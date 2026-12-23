@@ -9,12 +9,20 @@ import threading
 from collections.abc import Callable
 from datetime import timedelta
 
-from sqlalchemy import exists, or_, select, update
+from sqlalchemy import and_, exists, or_, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from .core.redaction import redact
 from .core.time import utcnow
-from .database.models import Action, Application, Download, Exclusion, Finding
+from .database.models import (
+    ALL_MOVIES,
+    Action,
+    Application,
+    Download,
+    Exclusion,
+    Finding,
+    Stream,
+)
 from .integrations.arr import ACQUISITION_TEXT
 from .integrations.client import NotFoundError, UpstreamError
 from .integrations.releases import Release, identify
@@ -45,6 +53,13 @@ _item_excluded = exists().where(
     Exclusion.key == Finding.key,
 )
 excluded = or_(_item_excluded, _group_excluded)
+stream_covers = and_(
+    Stream.application_id == Finding.application_id,
+    or_(
+        Stream.series_key == Finding.group_key,
+        and_(Finding.kind == "movie", Stream.series_key == ALL_MOVIES),
+    ),
+)
 
 
 def blocked(finding: Finding) -> str | None:
@@ -181,7 +196,8 @@ class Searcher:
     def out_of_scope(self, finding: Finding) -> str | None:
         """The administrator's limit on imports. Nothing in the interface can widen it."""
         if self._import_series and finding.group_key not in self._import_series:
-            return "HARVESTARR_IMPORT_SERIES does not include this series"
+            what = "movies" if finding.kind == "movie" else "this series"
+            return f"HARVESTARR_IMPORT_SERIES does not include {what}"
         return None
 
     def refusal(self, application: Application, finding: Finding, kind: str) -> str | None:

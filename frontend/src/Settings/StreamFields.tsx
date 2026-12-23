@@ -39,11 +39,13 @@ export function StreamFields({
   set,
   inherit = [],
   hasPassword,
+  movies = false,
 }: {
   form: StreamSettings;
   set: (changes: Partial<StreamSettings>) => void;
   inherit?: SettingsGroup[];
   hasPassword: boolean;
+  movies?: boolean;
 }) {
   const { data: cookies } = useCookies();
   const files = new Set(cookies?.map((file) => file.name));
@@ -96,8 +98,9 @@ export function StreamFields({
             <span>Title Must Contain</span>
             <input {...text('require')} />
             <small>
-              A regular expression, usually the name of the show. Use it when a channel has several
-              shows, or when episode titles are short
+              {movies
+                ? 'A regular expression, such as “full movie”, if the channel has other videos too'
+                : 'A regular expression, usually the name of the show. Use it when a channel has several shows, or when episode titles are short'}
             </small>
           </label>
           <div className="field">
@@ -117,15 +120,15 @@ export function StreamFields({
             </div>
           </div>
           <div className="field">
-            <span>Rewrite Sonarr Titles</span>
+            <span>Rewrite {movies ? 'Radarr' : 'Sonarr'} Titles</span>
             <div className="inline">
               <input
-                aria-label="Sonarr title pattern"
+                aria-label={`${movies ? 'Radarr' : 'Sonarr'} title pattern`}
                 placeholder="Pattern"
                 {...text('sonarrMatch')}
               />
               <input
-                aria-label="Sonarr title replacement"
+                aria-label={`${movies ? 'Radarr' : 'Sonarr'} title replacement`}
                 placeholder="Replacement"
                 value={form.sonarrReplace}
                 onChange={(event) => set({ sonarrReplace: event.target.value })}
@@ -147,13 +150,13 @@ export function StreamFields({
             Skip videos that are only a part
           </label>
           <small className="muted">
-            Leaves out titles such as “Part 1/5”, unless the episode is itself called a part
+            Leaves out titles such as “Part 1/5”, unless the {movies ? 'movie' : 'episode'} is itself called a part
           </small>
         </>
       )}
 
       <h3>Download</h3>
-      {own(
+      {!movies && own(
         'offset',
         <div className="field">
           <span>Wait After Air Date</span>

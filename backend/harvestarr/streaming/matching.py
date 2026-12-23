@@ -32,7 +32,7 @@ _TIKTOK_HOSTS = {"tiktok.com", "www.tiktok.com", "m.tiktok.com"}
 _CHANNEL_PATH = re.compile(r"/(?:@[^/]+|channel/[^/]+|user/[^/]+|c/[^/]+)")
 
 
-def _straight_quotes(text: str) -> str:
+def straight_quotes(text: str) -> str:
     return text.translate(str.maketrans("’‘“”", "''\"\""))
 
 
@@ -42,7 +42,7 @@ def title_pattern(title: str) -> str:
     Only punctuation is optional, never the words inside brackets: otherwise every part of a
     split episode would match the same videos. Numbers are fenced, so "Part 1" isn't "Part 10".
     """
-    text = re.escape(re.sub(" +", " ", _straight_quotes(title.upper())))
+    text = re.escape(re.sub(" +", " ", straight_quotes(title.upper())))
     text = text.replace("\\ ", "[\\ ]*").replace("\\(", "[\\(]?").replace("\\)", "[\\)]?")
     for mark in ("'", ",", "!", ":"):
         text = text.replace(mark, f"([{mark}]?)")

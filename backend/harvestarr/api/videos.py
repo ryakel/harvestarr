@@ -1,11 +1,12 @@
 from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import select
 
-from ..actions import blocked
+from ..actions import blocked, stream_covers
 from ..database.models import Application, Finding, Stream, StreamService
 from ..streaming.config import resolve
 from ..streaming.downloads import RefusedError
 from ..streaming.site import StreamError, Video
+from ..streaming.videos import sought
 from .deps import ApiModel, Db
 from .downloads import DownloadOut, to_out
 
@@ -32,16 +33,12 @@ class PickIn(ApiModel):
 
 @router.get("")
 def search(findingId: int, request: Request, db: Db) -> VideosOut:  # noqa: N803
-    """Look for a missing episode among the videos of its series' stream."""
+    """Look for a missing item among the videos of its streams."""
     rows = db.execute(
         select(Finding, Application, Stream, StreamService)
         .select_from(Finding)
         .join(Application)
-        .join(
-            Stream,
-            (Stream.application_id == Finding.application_id)
-            & (Stream.series_key == Finding.group_key),
-        )
+        .join(Stream, stream_covers)
         .outerjoin(StreamService, Stream.service_id == StreamService.id)
         .where(Finding.id == findingId, Stream.enabled)
         .order_by(Stream.id)
@@ -59,7 +56,7 @@ def search(findingId: int, request: Request, db: Db) -> VideosOut:  # noqa: N803
     checked, problems, failures = 0, [], 0
     for stream_id, config in streams:
         try:
-            result = request.app.state.videos.find(config, finding.title)
+            result = request.app.state.videos.find(config, sought(finding))
         except StreamError as error:
             problems.append(str(error))
             failures += 1

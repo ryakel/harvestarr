@@ -55,13 +55,14 @@ export function Sources() {
       </div>
       <h2 className="section-title">Which Goes First</h2>
       <p className="muted">
-        For an episode that both an indexer and a stream could have. Interactive Search lists the
+        For an episode or movie that both an indexer and a stream could have. Interactive Search lists the
         first choice on top, and you can still pick either. Automatic streams follow the order by
-        themselves. Between Usenet and torrents, Sonarr&apos;s own delay profiles decide.
+        themselves. Between Usenet and torrents, the delay
+        profiles in Sonarr and Radarr decide.
       </p>
       <p className="muted">
-        This is only about Sonarr, because streams only cover series so far. Movies always come from
-        indexers, through Radarr.
+        For movies this is only the order in Interactive Search, because movies are never downloaded
+        from a stream without a click.
       </p>
       {options && <Precedence key={JSON.stringify(options)} saved={options} locked={locked} />}
       {editing && (
@@ -95,7 +96,7 @@ function Precedence({ saved, locked }: { saved: StreamOptions; locked: boolean }
             onChange={(event) => set({ prefer: event.target.value as Preference })}
           >
             <option value="streams">Streams, such as YouTube</option>
-            <option value="indexers">Indexers, through Sonarr</option>
+            <option value="indexers">Indexers, through Sonarr or Radarr</option>
           </select>
           <small>A stream can differ from this. See its settings</small>
         </label>

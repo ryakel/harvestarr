@@ -23,19 +23,20 @@ These are only for [streams](../README.md#streams).
 
 Empty by default, and then nothing can be downloaded from a stream.
 
-A video waits here while Harvestarr downloads and checks it. Sonarr then **copies** it into the
-library and Harvestarr deletes its own copy. If the import fails, the video stays here until you
+A video waits here while Harvestarr downloads and checks it. Sonarr, or Radarr for a movie, then
+**copies** it into the library and Harvestarr deletes its own copy. If the import fails, the video stays here until you
 remove it under Activity > Queue.
 
 The folder must be:
 
-- **the same folder for both.** Harvestarr writes to it and Sonarr reads from it
+- **the same folder for all.** Harvestarr writes to it, and Sonarr and Radarr read from it. Leave out
+  Radarr if you don't want movies from streams
 - **writable** by the user Harvestarr runs as (`PUID` and `PGID`)
-- **outside your library**, and outside Sonarr's root folders. Harvestarr can't check this for you
+- **outside your library**, and outside the root folders of Sonarr and Radarr. Harvestarr can't check this for you
 - **apart from `/config`**
 - **on a disk with room** for the largest video you expect
 
-In Docker, create the folder on the host, mount it in both containers, and enter the path **as
+In Docker, create the folder on the host, mount it in each container, and enter the path **as
 Harvestarr sees it**:
 
 ```yaml
@@ -47,6 +48,9 @@ services:
   sonarr:
     volumes:
       - /srv/staging:/staging
+  radarr: # only for movies
+    volumes:
+      - /srv/staging:/staging
 ```
 
     sudo install -d -o 1000 -g 1000 /srv/staging
@@ -55,11 +59,11 @@ Use your own `PUID` and `PGID` instead of 1000. Then:
 
 1. Under Settings > General, set Staging Folder to `/staging`. Saving fails if the folder isn't
    mounted or writable.
-2. Under Settings > Applications, open Sonarr and turn on Allow Imports.
-3. If Sonarr has the folder at another path, enter that path there as Staging Folder in Sonarr. For
+2. Under Settings > Applications, open Sonarr or Radarr and turn on Allow Imports.
+3. If that application has the folder at another path, enter that path there as its Staging Folder. For
    example, if Sonarr already has `/srv` as `/data`, enter `/data/staging`, and don't mount it twice.
 
-Before every download, Harvestarr checks that Sonarr can see the folder. If it can't, the download
+Before every download, Harvestarr checks that the application can see the folder. If it can't, the download
 fails with the path it tried.
 
 You can't change the folder while something is under way or kept in Activity > Queue.

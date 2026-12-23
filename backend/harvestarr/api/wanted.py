@@ -6,7 +6,7 @@ from pydantic import Field
 from sqlalchemy import Select, and_, case, exists, false, func, or_, select, true
 from sqlalchemy.orm import Session
 
-from ..actions import ACTIVE_DOWNLOAD, blocked
+from ..actions import ACTIVE_DOWNLOAD, blocked, stream_covers
 from ..actions import excluded as excluded_now
 from ..core.time import utcnow
 from ..database.models import Application, Download, Exclusion, Finding, MediaGroup, Stream
@@ -83,11 +83,7 @@ class SummaryOut(ApiModel):
 _downloading = exists().where(
     Download.finding_id == Finding.id, Download.status.in_(ACTIVE_DOWNLOAD)
 )
-_has_stream = exists().where(
-    Stream.application_id == Finding.application_id,
-    Stream.series_key == Finding.group_key,
-    Stream.enabled,
-)
+_has_stream = exists().where(stream_covers, Stream.enabled)
 _collection_excluded = exists().where(
     Exclusion.application_id == MediaGroup.application_id,
     Exclusion.scope == "group",
