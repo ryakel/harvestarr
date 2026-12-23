@@ -4,6 +4,7 @@ A preview does everything an import does, and then undoes it. Importing the same
 nothing the second time.
 """
 
+import difflib
 import urllib.parse
 from pathlib import Path
 from typing import Annotated
@@ -329,7 +330,9 @@ class Importer:
     def _stream(self, name: str, entry: dict, application: Application, groups: dict) -> None:
         found = groups.get(name)
         if not found:
-            raise SkipError(f"{application.name} has no series with exactly this title")
+            near = difflib.get_close_matches(name, groups, 1, 0.8)
+            hint = f'. Is it "{near[0]}"?' if near else ""
+            raise SkipError(f"{application.name} has no series with exactly this title{hint}")
         service, inherit = None, []
         if "service" in entry:
             title = _title(entry["service"])

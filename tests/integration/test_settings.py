@@ -265,6 +265,19 @@ series:
     assert "negative offset" in notes
 
 
+def test_an_import_suggests_the_title_that_was_meant(start):
+    text = """
+series:
+  - {title: Harbour Lights, url: "https://www.youtube.com/@a"}
+  - {title: Something Else, url: "https://www.youtube.com/@b"}
+"""
+    found = start().post(f"{IMPORT}/preview", json={"content": text}).json()
+    assert found["skipped"] == [
+        'Harbour Lights: Sonarr has no series with exactly this title. Is it "Harbor Lights"?',
+        "Something Else: Sonarr has no series with exactly this title",
+    ]
+
+
 def test_an_import_says_which_sections_it_leaves_out(start):
     client = start()
     text = "series: []\nx-off:\n  - {title: Harbor Lights, password: hunter2}\n"
