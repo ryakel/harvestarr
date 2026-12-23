@@ -150,7 +150,7 @@ class Automatic:
             logger.info("Queued %d videos by itself", queued)
         return queued
 
-    def _try(self, finding: Finding, streams: list, turn: "Pass") -> bool:
+    def _try(self, finding: Finding, streams: list, turn: Pass) -> bool:
         """Use the source whose turn it is. Return whether a video was queued."""
         searcher = self._downloader.searcher
         if blocked(finding) or searcher.out_of_scope(finding):
@@ -221,7 +221,7 @@ class Automatic:
         finding: Finding,
         stream: Stream,
         config: StreamConfig,
-        turn: "Pass",
+        turn: Pass,
         asked: datetime | None,
     ) -> str:
         """Whether to use the stream, to ask Sonarr to search first, or to wait."""
@@ -241,7 +241,7 @@ class Automatic:
             return "ask"
         return "stream" if asked + SEARCH_TIME <= now else "wait"
 
-    def _ask(self, finding: Finding, turn: "Pass") -> None:
+    def _ask(self, finding: Finding, turn: Pass) -> None:
         """Have Sonarr search its indexers. Which release to take, and how, is up to Sonarr."""
         if turn.may_ask and turn.searches < MAX_SEARCHES and not self._stopping.is_set():
             turn.searches += 1

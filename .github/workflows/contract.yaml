@@ -36,9 +36,12 @@ jobs:
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v7
+      # The versions the image uses, so that an update to it is tested on what it brings.
+      - id: image
+        run: sed -nE 's/^FROM .*(python|node):([0-9.]+)-.*/\1=\2/p' Dockerfile | sort -u | tee -a "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.14"
+          python-version: ${{ steps.image.outputs.python }}
       - run: pip install uv
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: uv sync --locked

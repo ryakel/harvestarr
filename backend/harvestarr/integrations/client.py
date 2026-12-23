@@ -79,7 +79,7 @@ class ArrClient:
             transport=self.guard(transport or httpx.HTTPTransport()),
         )
 
-    def __enter__(self) -> "ArrClient":
+    def __enter__(self) -> ArrClient:
         return self
 
     def __exit__(self, *_exc) -> None:

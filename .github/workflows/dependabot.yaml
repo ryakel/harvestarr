@@ -17,7 +17,7 @@ jobs:
     steps:
       - id: update
         uses: dependabot/fetch-metadata@v3
-      # Base images wait for a person: for Python, 3.14 to 3.15 counts as minor.
+      # Base images wait for a person: for Python, 3.15 to 3.16 counts as minor.
       - if: >-
           steps.update.outputs.package-ecosystem != 'docker' &&
           contains(fromJSON('["version-update:semver-minor", "version-update:semver-patch"]'),

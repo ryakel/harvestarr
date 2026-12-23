@@ -268,7 +268,7 @@ class YtDlp:
             )
         try:
             answer = question()
-        except (StoppedError, StreamError):
+        except StoppedError, StreamError:
             raise
         # Extractors fail in many ways, and none of them may look like an empty playlist.
         except Exception as error:

@@ -158,7 +158,7 @@ class Importer:
         if "scan_interval" in main:
             try:
                 minutes = int(main["scan_interval"])
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 self.report.notes.append("scan_interval can't be read, so it stays as it is")
             else:
                 new["scan_interval_minutes"] = min(max(minutes, 5), 43_200)
