@@ -21,6 +21,7 @@ searches, grabs or imports. It never deletes anything in them, or changes what i
 - **Which goes first**: choose between indexers and streams, for everything or one series. Sonarr
   still picks the release and downloads it with its own client
 - **Exclusions**: hide a movie, an episode or a whole collection, and it stays hidden
+- **Snoozing**: hide it for a day, a week, 30 days or 90 days. If it is still missing then, it comes back
 
 If Sonarr or Radarr is offline, half-answers, or suddenly claims to be empty, Harvestarr
 keeps its last good results and says so on the Status page.

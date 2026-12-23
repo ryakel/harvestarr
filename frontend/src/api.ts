@@ -35,6 +35,7 @@ export interface Finding {
   firstSeenAt: string;
   lastSeenAt: string;
   excluded: boolean;
+  snoozedUntil: string | null;
   canSearch: boolean;
   canStream: boolean;
   downloading: boolean;
@@ -57,6 +58,7 @@ export interface Collection {
   total: number;
   owned: number;
   excluded: boolean;
+  snoozedUntil: string | null;
   missing: Finding[];
 }
 
@@ -563,6 +565,7 @@ export function useDownloadVideo() {
 
 export interface ExclusionChange {
   exclude: boolean;
+  days?: number;
   findingIds?: number[];
   groups?: [number, string][];
 }

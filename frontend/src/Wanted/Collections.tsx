@@ -2,6 +2,7 @@ import {
   faArrowsRotate,
   faBan,
   faCircleQuestion,
+  faClock,
   faFilter,
   faRotateLeft,
 } from '@fortawesome/free-solid-svg-icons';
@@ -18,16 +19,17 @@ import {
   ToolbarButton,
   ToolbarMenu,
 } from '../Components/ui';
-import { statusOf } from '../format';
+import { formatDate, statusOf } from '../format';
 import { useStored } from '../preferences';
 import { FindingDetails } from './FindingDetails';
 import { Empty } from './Missing';
+import { Snooze, type Snoozing } from './Snooze';
 
 const FILTERS = [
   { value: 'all', label: 'All' },
   { value: 'monitored', label: 'Monitored' },
   { value: 'unmonitored', label: 'Unmonitored' },
-  { value: 'excluded', label: 'Excluded' },
+  { value: 'excluded', label: 'Excluded or Snoozed' },
 ];
 
 export function Collections() {
@@ -37,6 +39,7 @@ export function Collections() {
   const { data: tasks } = useTasks();
   const scan = useScan();
   const exclude = useExclude();
+  const [snoozing, setSnoozing] = useState<Snoozing | null>(null);
 
   return (
     <PageContent
@@ -73,6 +76,21 @@ export function Collections() {
           <header>
             <Monitored value={collection.monitored} />
             <h2>{collection.title}</h2>
+            {collection.snoozedUntil && (
+              <Label>Snoozed Until {formatDate(collection.snoozedUntil)}</Label>
+            )}
+            {!collection.excluded && (
+              <IconButton
+                icon={faClock}
+                label={`Snooze ${collection.title}`}
+                onClick={() =>
+                  setSnoozing({
+                    title: collection.title,
+                    groups: [[collection.applicationId, collection.key]],
+                  })
+                }
+              />
+            )}
             <IconButton
               icon={collection.excluded ? faRotateLeft : faBan}
               label={`${collection.excluded ? 'Restore' : 'Exclude'} ${collection.title}`}
@@ -120,6 +138,7 @@ export function Collections() {
           </ul>
         </section>
       ))}
+      {snoozing && <Snooze items={snoozing} onClose={() => setSnoozing(null)} />}
       {open && <FindingDetails finding={open} onClose={() => setOpen(null)} />}
     </PageContent>
   );

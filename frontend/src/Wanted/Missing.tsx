@@ -2,6 +2,7 @@ import {
   faArrowsRotate,
   faBan,
   faCircleQuestion,
+  faClock,
   faFilter,
   faMagnifyingGlass,
   faRotateLeft,
@@ -38,6 +39,7 @@ import { actionStatus, episodeNumber, formatDate, formatRelative, statusOf } fro
 import { useStored } from '../preferences';
 import { FindingDetails } from './FindingDetails';
 import { InteractiveSearch } from './InteractiveSearch';
+import { Snooze, type Snoozing } from './Snooze';
 
 const FILTERS: Choice[] = [
   { value: 'wanted', label: 'Wanted Now' },
@@ -45,7 +47,7 @@ const FILTERS: Choice[] = [
   { value: 'unmonitored', label: 'Unmonitored' },
   { value: 'upcoming', label: 'Not Yet Available' },
   { value: 'attention', label: 'Needs Attention' },
-  { value: 'excluded', label: 'Excluded' },
+  { value: 'excluded', label: 'Excluded or Snoozed' },
   { value: 'all', label: 'All' },
 ];
 
@@ -54,6 +56,7 @@ const status = (row: Finding) => {
   return (
     <>
       <Label tone={tone}>{text}</Label>
+      {row.snoozedUntil && <Label>Snoozed Until {formatDate(row.snoozedUntil)}</Label>}
       {!row.identityConfirmed && <Label tone="warning">Uncertain Match</Label>}
     </>
   );
@@ -191,6 +194,7 @@ export function Missing({ kind }: { kind: 'movie' | 'episode' }) {
   const { data: tasks } = useTasks();
   const scan = useScan();
   const exclude = useExclude();
+  const [snoozing, setSnoozing] = useState<Snoozing | null>(null);
   const searching = useSearch();
   const [browsing, setBrowsing] = useState<Finding | null>(null);
   const { data: sources } = useSources();
@@ -252,6 +256,13 @@ export function Missing({ kind }: { kind: 'movie' | 'episode' }) {
             label={`Why is ${row.title} missing?`}
             onClick={() => setOpen(row)}
           />
+          {!row.excluded && (
+            <IconButton
+              icon={faClock}
+              label={`Snooze ${row.title}`}
+              onClick={() => setSnoozing({ title: row.title, findingIds: [row.id] })}
+            />
+          )}
           <IconButton
             icon={row.excluded ? faRotateLeft : faBan}
             label={row.excluded ? `Restore ${row.title}` : `Exclude ${row.title}`}
@@ -280,15 +291,31 @@ export function Missing({ kind }: { kind: 'movie' | 'episode' }) {
               {searchable && (
                 <ToolbarButton
                   icon={faMagnifyingGlass}
-                  label="Search Selected"
+                  label="Search"
+                  detail="Selected"
                   disabled={toSearch.length === 0 || toSearch.length > SEARCH_LIMIT}
                   busy={searching.isPending}
                   onClick={() => searching.mutate(toSearch, { onSuccess: () => setSelected(new Set()) })}
                 />
               )}
+              {!showingExcluded && (
+                <ToolbarButton
+                  icon={faClock}
+                  label="Snooze"
+                  detail="Selected"
+                  disabled={selected.size === 0}
+                  onClick={() =>
+                    setSnoozing({
+                      title: selected.size === 1 ? '1 Item' : `${selected.size} Items`,
+                      findingIds: [...selected],
+                    })
+                  }
+                />
+              )}
               <ToolbarButton
                 icon={showingExcluded ? faRotateLeft : faBan}
-                label={showingExcluded ? 'Restore Selected' : 'Exclude Selected'}
+                label={showingExcluded ? 'Restore' : 'Exclude'}
+                detail="Selected"
                 disabled={selected.size === 0}
                 busy={exclude.isPending}
                 onClick={() => change([...selected], !showingExcluded)}
@@ -371,6 +398,13 @@ export function Missing({ kind }: { kind: 'movie' | 'episode' }) {
         </>
       )}
       {browsing && <InteractiveSearch finding={browsing} onClose={() => setBrowsing(null)} />}
+      {snoozing && (
+        <Snooze
+          items={snoozing}
+          onClose={() => setSnoozing(null)}
+          onDone={() => setSelected(new Set())}
+        />
+      )}
       {open && <FindingDetails finding={open} onClose={() => setOpen(null)} />}
       {options && (
         <TableOptions

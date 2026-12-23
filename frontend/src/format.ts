@@ -125,6 +125,9 @@ export function statusOf(finding: Finding): { text: string; tone: Tone } {
 /** What the user could do next. */
 export function nextStep(finding: Finding): string {
   const app = finding.applicationName;
+  if (finding.snoozedUntil) {
+    return `You snoozed this until ${formatDate(finding.snoozedUntil)}. It comes back by itself, or restore it now.`;
+  }
   if (finding.excluded) {
     return 'You excluded this. Restore it to see it with the other missing items.';
   }
