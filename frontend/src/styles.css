@@ -206,6 +206,29 @@ small.muted + .field { margin-top: 14px; }
 .login h1 svg { color: var(--accent); }
 .login .button { width: 100%; }
 
+@media (min-width: 769px) { .narrow-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+.calendar-title { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.calendar-title h2 { margin: 0; font-size: 21px; font-weight: 400; }
+.calendar-title .muted { margin-left: auto; }
+.weekdays, .calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.weekdays li { padding: 6px 8px; color: var(--heading); font-weight: 500; }
+.calendar { border: solid var(--border); border-width: 1px 0 0 1px; }
+.day { position: relative; min-height: 104px; padding: 4px; border: solid var(--border); border-width: 0 1px 1px 0; }
+.day.outside { opacity: .55; }
+.day > time { display: block; padding: 0 4px 2px; color: var(--muted); text-align: right; }
+.day.today { background: var(--row-hover); }
+.day.today > time { color: var(--heading); font-weight: 500; }
+.day ul { margin: 0; padding: 0; list-style: none; }
+.release { display: block; width: 100%; margin-bottom: 4px; padding: 3px 6px; background: var(--card); border: 0; border-left: 4px solid; border-radius: 2px; font-size: 12px; text-align: left; }
+.release:hover { background: var(--button-hover); }
+.release > span:not(.label) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.release.unmonitored > span { opacity: .65; }
+.release-default { border-color: #6b6b6b; }
+.release-info { border-color: var(--info); }
+.release-warning { border-color: var(--warning); }
+.release-danger { border-color: var(--danger); }
+.release-queue { border-color: var(--queue); }
+
 @media (max-width: 768px) {
   .hamburger { display: block; }
   .logo { padding-left: 6px; }
@@ -218,6 +241,11 @@ small.muted + .field { margin-top: 14px; }
   .wide-only { display: none; }
   .toolbar-separator { margin: 10px 2px; }
   .evidence > div { grid-template-columns: 1fr; }
+  .weekdays, .day.empty, .day.outside { display: none; }
+  .calendar { display: block; }
+  .day { min-height: 0; padding: 8px; }
+  .day > time { text-align: left; }
+  .release { padding: 8px; font-size: 14px; }
   .pager { flex-wrap: wrap; }
   td { white-space: normal; padding: 8px 5px; }
   th { padding: 8px 5px; }

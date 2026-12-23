@@ -68,6 +68,7 @@ def test_everything_needs_a_login(tmp_path):
             "wanted/episode",
             "wanted/collection",
             "wanted/summary",
+            "calendar",
             "application",
             "health",
             "system/status",

@@ -8,6 +8,7 @@ searches, grabs or imports. It never deletes anything in them, or changes what i
 - **Missing Movies**: movies with no file, and collection entries Radarr doesn't track
 - **Missing Episodes**: aired episodes with no file, including specials
 - **Incomplete Collections**: what you own, and what would complete each one
+- **Calendar**: what is coming, and what came out but never arrived
 - **Why?**: every item shows what was checked, what is uncertain and what you can do next
 - **Links**: open an item in Sonarr or Radarr, or Radarr's page for adding a movie it doesn't track
 - **Search**: once you allow it for an application, have Sonarr or Radarr look for an item.

@@ -13,6 +13,7 @@ import { Shell } from './Components/Shell';
 import { Login } from './Login';
 import { History } from './Activity/History';
 import { Queue } from './Activity/Queue';
+import { Calendar } from './Calendar';
 import { applyTheme, storedTheme } from './preferences';
 import { Applications } from './Settings/Applications';
 import { Notifications } from './Settings/Notifications';
@@ -57,6 +58,7 @@ function App() {
         <Route path="/wanted/movies" element={<Missing key="movie" kind="movie" />} />
         <Route path="/wanted/episodes" element={<Missing key="episode" kind="episode" />} />
         <Route path="/wanted/collections" element={<Collections />} />
+        <Route path="/calendar" element={<Calendar />} />
         <Route path="/activity/queue" element={<Queue />} />
         <Route path="/activity/history" element={<History />} />
         <Route path="/settings/applications" element={<Applications />} />

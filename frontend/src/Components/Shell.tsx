@@ -2,6 +2,7 @@ import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faBars,
+  faCalendarDays,
   faClock,
   faExclamationTriangle,
   faGears,
@@ -52,6 +53,7 @@ function useSections(): Section[] {
         { title: 'Incomplete Collections', to: '/wanted/collections', badge: summary?.collections },
       ],
     },
+    { title: 'Calendar', icon: faCalendarDays, prefix: '/calendar', children: [] },
     {
       title: 'Activity',
       icon: faClock,
@@ -142,7 +144,11 @@ export function Shell({ demo, children }: { demo: boolean; children: ReactNode }
             const active = pathname.startsWith(section.prefix);
             return (
               <div key={section.title} className={`nav-section ${active ? 'active' : ''}`}>
-                <NavLink to={section.children[0]!.to} className="nav-parent" aria-expanded={active}>
+                <NavLink
+                  to={section.children[0]?.to ?? section.prefix}
+                  className="nav-parent"
+                  aria-expanded={section.children.length ? active : undefined}
+                >
                   <FontAwesomeIcon icon={section.icon} fixedWidth />
                   <span>{section.title}</span>
                   {!active && <Badge count={section.badge} tone={section.badgeTone} />}
