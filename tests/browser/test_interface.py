@@ -176,6 +176,72 @@ def test_an_outage_keeps_results_and_says_why(page, library):
     expect(page.get_by_text("No issues with your configuration")).to_be_visible()
 
 
+def in_time_zone(page, name):
+    session = page.context.new_cdp_session(page)
+    session.send("Emulation.setTimezoneOverride", {"timezoneId": name})
+
+
+def test_calendar(page, library, tmp_path):
+    in_time_zone(page, "America/Chicago")
+    page.goto(library.url)
+    page.get_by_role("link", name="Calendar").click()
+    heading = page.get_by_role("heading", level=2)
+    this_month = heading.inner_text()
+    expect(page.locator(".day.today")).to_have_count(1)
+    expect(page.locator(".release").first).to_be_visible()
+    page.screenshot(path=tmp_path / "calendar.png")
+
+    page.get_by_role("button", name="Next month").click()
+    expect(heading).not_to_have_text(this_month)
+    page.go_back()
+    expect(heading).to_have_text(this_month)
+    page.get_by_role("button", name="Previous month").click()
+    page.reload()
+    expect(heading).not_to_have_text(this_month)
+    page.get_by_role("button", name="Today").click()
+    expect(heading).to_have_text(this_month)
+
+    # Out on July 1, which is still June 30 in Chicago when it is midnight UTC.
+    page.goto(f"{library.url}/calendar?month=2024-07")
+    first = page.get_by_role("listitem").filter(has=page.locator('time[datetime="2024-07-01"]'))
+    first.get_by_role("button", name="Glass Harbor").click()
+    expect(page.get_by_role("dialog")).to_contain_text("Radarr tracks this movie")
+    page.keyboard.press("Escape")
+
+    page.goto(f"{library.url}/calendar?month=1994-07")
+    expect(page.get_by_text("0 items")).to_be_visible()
+    choose_filter(page, "Unmonitored")
+    expect(page.get_by_role("button", name="A Field Guide to Ghosts")).to_be_visible()
+    page.goto(f"{library.url}/calendar?month=nonsense")
+    expect(heading).to_have_text(this_month)
+
+
+def test_a_movie_is_dated_the_same_everywhere(page, library):
+    in_time_zone(page, "America/Chicago")
+    page.goto(f"{library.url}/wanted/movies")
+    page.get_by_role("button", name="Options").click()
+    page.get_by_label("Release Date").check()
+    page.get_by_role("dialog").get_by_role("button", name="Close").last.click()
+    expect(row(page, "Glass Harbor")).to_contain_text("Jul 1, 2024")
+
+
+def test_the_calendar_says_when_nothing_was_read(page, harvestarr):
+    url = harvestarr()
+    login = {"username": "owner", "password": "correct horse"}
+    assert page.context.request.post(f"{url}/api/v1/auth/setup", data=login).ok
+    page.goto(f"{url}/calendar")
+    expect(page.get_by_text("No application is connected")).to_be_visible()
+
+
+def test_the_calendar_on_a_phone(page, library, tmp_path):
+    page.set_viewport_size({"width": 375, "height": 812})
+    page.goto(f"{library.url}/calendar")
+    # Days of other months are left out here.
+    expect(page.locator(".day:not(.outside) .release").first).to_be_visible()
+    assert page.evaluate("document.querySelector('.page-body').scrollWidth") <= 375
+    page.screenshot(path=tmp_path / "phone.png")
+
+
 @pytest.mark.parametrize("path", ["wanted/movies", "wanted/episodes", "system/events"])
 def test_a_phone_never_scrolls_sideways(page, library, path):
     page.set_viewport_size({"width": 375, "height": 812})

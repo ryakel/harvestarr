@@ -10,8 +10,8 @@ depends on its own globals and hooks. The set we need is small.
 **Which look.** The two have diverged: Sonarr `develop` has been redesigned. The classic look is
 what both released versions share today. Revisit when Sonarr 5 is stable.
 
-**Navigation shows only pages that work.** The planned Library, Calendar, Activity and Sources
-sections appear when they do something.
+**Navigation shows only pages that work.** The planned Library section appears when it does
+something.
 
 **Browsers don't get the API key.** Sonarr and Radarr hand it to the page. We use an HttpOnly,
 SameSite=Strict session cookie and keep the key for scripts.

@@ -35,7 +35,7 @@ import {
   ToolbarButton,
   ToolbarMenu,
 } from '../Components/ui';
-import { actionStatus, episodeNumber, formatDate, formatRelative, statusOf } from '../format';
+import { actionStatus, episodeNumber, formatDate, formatRelative, releaseDay, statusOf } from '../format';
 import { useStored } from '../preferences';
 import { FindingDetails } from './FindingDetails';
 import { InteractiveSearch } from './InteractiveSearch';
@@ -118,7 +118,7 @@ const COLUMNS: Record<'movie' | 'episode', (open: (row: Finding) => void) => Col
       title: 'Release Date',
       sortKey: 'releaseDate',
       hiddenByDefault: true,
-      render: (row) => formatDate(row.releaseDate),
+      render: (row) => formatDate(releaseDay(row)),
     },
     ...sharedColumns,
   ],
@@ -150,7 +150,7 @@ const COLUMNS: Record<'movie' | 'episode', (open: (row: Finding) => void) => Col
       key: 'airDate',
       title: 'Air Date',
       sortKey: 'releaseDate',
-      render: (row) => formatDate(row.releaseDate),
+      render: (row) => formatDate(releaseDay(row)),
     },
     ...sharedColumns,
   ],

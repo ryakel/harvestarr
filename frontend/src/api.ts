@@ -223,6 +223,19 @@ export const useCollections = (filter: string) =>
     placeholderData: (previous) => previous,
   });
 
+export const useCalendar = (start: Date, end: Date, filter: string) =>
+  useQuery({
+    queryKey: ['wanted', 'calendar', start.toISOString(), end.toISOString(), filter],
+    queryFn: () =>
+      get<Finding[]>(
+        `calendar?${new URLSearchParams({
+          start: start.toISOString(),
+          end: end.toISOString(),
+          filter,
+        })}`
+      ),
+  });
+
 export const useSummary = () =>
   useQuery({
     queryKey: ['wanted', 'summary'],

@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import Field
+from pydantic import AwareDatetime, Field
 from sqlalchemy import Select, and_, case, delete, exists, false, func, or_, select, true
 from sqlalchemy.orm import Session
 
@@ -156,7 +156,11 @@ FILTERS = {
 }
 
 
-def _open(kind: str) -> Select:
+KINDS = ("movie", "episode")
+
+
+def _open(*kinds: str) -> Select:
+    """Everything still missing, of these kinds or of any."""
     return (
         select(
             Finding,
@@ -169,7 +173,7 @@ def _open(kind: str) -> Select:
             _downloading.label("downloading"),
         )
         .join(Application)
-        .where(Finding.kind == kind, Finding.resolved_at.is_(None))
+        .where(Finding.kind.in_(kinds or KINDS), Finding.resolved_at.is_(None))
     )
 
 
@@ -274,6 +278,29 @@ def wanted_episodes(
     return _page(
         db, "episode", page, page_size, sort_key, sort_direction, filter, query.strip(), specials
     )
+
+
+LONGEST_CALENDAR = timedelta(days=62)
+
+
+@router.get("/calendar")
+def calendar(
+    db: Db, start: AwareDatetime, end: AwareDatetime, filter: Filter = "monitored"
+) -> list[FindingOut]:
+    """What came out, or will, from ``start`` until ``end`` and has not arrived.
+
+    Movie dates are whole days, at midnight UTC. Air dates are moments.
+    """
+    if not timedelta() < end - start <= LONGEST_CALENDAR:
+        raise HTTPException(400, f"Ask for 1 to {LONGEST_CALENDAR.days} days")
+    rows = db.execute(
+        _open()
+        .where(FILTERS[filter], Finding.release_date >= start, Finding.release_date < end)
+        .order_by(
+            Finding.release_date, Finding.sort_title, Finding.season, Finding.episode, Finding.id
+        )
+    )
+    return [_finding_out(row) for row in rows]
 
 
 _incomplete = and_(

@@ -1,9 +1,20 @@
 import type { Action, Download, Finding } from './api';
 
-export const formatDate = (iso: string | null) =>
+export const formatDate = (iso: string | Date | null) =>
   iso
     ? new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
     : 'Unknown';
+
+/** The local day something comes out. Movies have a date and no time, sent as midnight UTC. */
+export function releaseDay({ kind, releaseDate }: Finding): Date | null {
+  if (!releaseDate) {
+    return null;
+  }
+  const date = new Date(releaseDate);
+  return kind === 'movie'
+    ? new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
+    : new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
 
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
 
