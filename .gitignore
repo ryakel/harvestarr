@@ -12,3 +12,4 @@ frontend/dist/
 *.db
 *.db-*
 .DS_Store
+release-notes.md

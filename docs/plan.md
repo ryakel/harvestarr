@@ -38,4 +38,5 @@ what changed. Automatic downloads are off until turned on for a stream.
 ## Later
 
 Phase 4 interoperability (`docs/adr/0004`), Phase 5 Silo, AI matching and MCP, Phase 6
-production readiness, Phase 7 migration. Reading Stream Harvestarr's `config.yml` is done.
+production readiness, Phase 7 migration. Showing who requested a missing item, and requests that
+never arrived, by reading Seerr (Overseerr's successor). Reading Stream Harvestarr's `config.yml` is done.

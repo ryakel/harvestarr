@@ -1,6 +1,6 @@
 [project]
 name = "harvestarr"
-version = "0.1.0"
+version = "0.0.0" # not used: releases get theirs from the git tag
 description = "Finds what your Sonarr and Radarr libraries are missing, and explains why."
 requires-python = ">=3.13"
 license = "GPL-3.0-only"
@@ -36,7 +36,7 @@ packages = ["backend/harvestarr"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/unit", "tests/integration"]
-pythonpath = ["backend"]
+pythonpath = ["backend", "scripts"]
 
 [tool.ruff]
 line-length = 100
