@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta
 from typing import Annotated, Any
+from urllib.parse import quote
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, TypeAdapter, ValidationError
 from pydantic.alias_generators import to_camel
@@ -29,6 +30,10 @@ class ArrModel(BaseModel):
     """
 
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="ignore")
+
+
+def page_of(kind: str, slug: str | None) -> str | None:
+    return f"{kind}/{quote(slug, safe='')}" if slug else None
 
 
 def parse_list[M: ArrModel](model: type[M], rows: list[dict], what: str) -> list[M]:

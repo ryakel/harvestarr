@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from .data import radarr_library, sonarr_library
 from .imports import add_import_routes
@@ -76,6 +76,13 @@ def create(kind: str, api_key: str = "demo", root: str = "/staging") -> FastAPI:
     if kind == "prowlarr":
         add_prowlarr(app)
         return app
+
+    @app.get("/series/{slug}")
+    @app.get("/movie/{slug}")
+    @app.get("/add/new")
+    def page() -> HTMLResponse:
+        return HTMLResponse(f"<title>Demo</title><p>The demo has no {kind.capitalize()} pages.")
+
     add_release_routes(app, kind, library)
 
     @app.get("/api/v3/system/status")

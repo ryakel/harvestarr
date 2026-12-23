@@ -173,6 +173,7 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 4px; }
 .verdict-warning { color: var(--warning); }
 
 .button { height: 35px; padding: 6px 16px; border: 1px solid var(--input-border); border-radius: 4px; background: var(--button); }
+a.button { display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
 .button:hover:not(:disabled) { background: var(--button-hover); }
 .button:disabled { opacity: .6; }
 .button-primary { background: var(--info); border-color: var(--info); color: #fff; }

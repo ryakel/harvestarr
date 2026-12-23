@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -26,7 +27,7 @@ def test_first_run_to_first_result(page, harvestarr, upstream, url_base):
     page.get_by_role("button", name="Add application").click()
     dialog = page.get_by_role("dialog")
     dialog.get_by_label("Type").select_option("radarr")
-    dialog.get_by_label("URL").fill(radarr.url)
+    dialog.get_by_label(re.compile("^URL")).fill(radarr.url)
     dialog.get_by_label("API Key").fill("wrong")
     dialog.get_by_role("button", name="Test").click()
     expect(dialog.get_by_role("alert")).to_contain_text("API key was rejected")
@@ -70,6 +71,8 @@ def test_monitored_and_unmonitored_are_told_apart(page, library):
 def test_an_item_explains_itself(page, library):
     page.goto(f"{library.url}/wanted/movies")
     page.get_by_role("button", name="Why is The Long Way to Marrow missing?").click()
+    link = page.get_by_role("link", name="Open in Radarr")
+    assert link.get_attribute("href").startswith(f"{library.radarr.url}/movie/")
     dialog = page.get_by_role("dialog")
     expect(dialog).to_contain_text("Radarr tracks this movie but has no file for it.")
     expect(dialog).to_contain_text("Movie title mismatch, manual import required")
@@ -172,7 +175,7 @@ def test_interactive_search(page, library, upstream):
     page.goto(f"{url}/settings/sources")
     page.get_by_role("button", name="Add source").click()
     dialog = page.get_by_role("dialog")
-    dialog.get_by_label("URL").fill(prowlarr.url)
+    dialog.get_by_label(re.compile("^URL")).fill(prowlarr.url)
     dialog.get_by_label("API Key").fill("demo")
     dialog.get_by_role("button", name="Test").click()
     expect(dialog.get_by_role("status")).to_contain_text("Connected to version")
@@ -212,10 +215,10 @@ def test_downloading_an_episode_from_a_stream(page, library, tmp_path):
     page.goto(f"{url}/settings/streams")
     page.get_by_role("button", name="Add stream").click()
     dialog.get_by_label("Series").select_option(label=f"Harbor Lights ({sonarr['name']})")
-    dialog.get_by_label("URL").fill("https://elsewhere.example/@harbor")
+    dialog.get_by_label(re.compile("^URL")).fill("https://elsewhere.example/@harbor")
     dialog.get_by_role("button", name="Test").click()
     expect(dialog.get_by_text("elsewhere.example is not an allowed site")).to_be_visible()
-    dialog.get_by_label("URL").fill("https://www.youtube.com/@harbor")
+    dialog.get_by_label(re.compile("^URL")).fill("https://www.youtube.com/@harbor")
     dialog.get_by_label("Title Must Contain").fill("Harbor")
     dialog.get_by_role("button", name="Test").click()
     expect(dialog.get_by_text("5 videos. They match 1 of")).to_be_visible()
@@ -251,7 +254,7 @@ def test_an_automatic_stream_with_shared_settings(page, library, tmp_path):
     page.goto(f"{url}/settings/streams")
     page.get_by_role("button", name="Add shared settings").click()
     dialog.get_by_label("Name", exact=True).fill("Harbor Media")
-    dialog.get_by_label("URL").fill("https://www.youtube.com/")
+    dialog.get_by_label(re.compile("^URL")).fill("https://www.youtube.com/")
     dialog.get_by_label("Title Must Contain").fill("Harbor")
     dialog.get_by_label("Skip videos that are only a part").check()
     dialog.get_by_label("Hours to wait").fill("6")
@@ -263,7 +266,7 @@ def test_an_automatic_stream_with_shared_settings(page, library, tmp_path):
     dialog.get_by_label("Shared Settings").select_option(label="Harbor Media")
     expect(dialog.get_by_label("Title Must Contain")).to_have_count(0)
     dialog.get_by_label("Subtitles", exact=True).uncheck()
-    dialog.get_by_label("URL").fill("@harbor")
+    dialog.get_by_label(re.compile("^URL")).fill("@harbor")
     dialog.get_by_label("Automatic", exact=True).check()
     page.screenshot(path=tmp_path / "automatic.png")
     dialog.get_by_role("button", name="Save").click()

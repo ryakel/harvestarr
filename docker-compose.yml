@@ -1,8 +1,7 @@
 # Harvestarr never needs your media library, so it isn't mounted.
 services:
   harvestarr:
-    build: .
-    image: harvestarr:local
+    image: ghcr.io/ryakel/harvestarr:latest
     container_name: harvestarr
     # Must be able to write to ./config.
     user: "${PUID:-1000}:${PGID:-1000}"

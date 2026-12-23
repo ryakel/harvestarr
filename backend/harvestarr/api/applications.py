@@ -20,6 +20,7 @@ class ApplicationOut(ApiModel):
     kind: str
     name: str
     base_url: str
+    external_url: str | None
     enabled: bool
     version: str | None
     last_success_at: datetime | None
@@ -34,6 +35,7 @@ class ApplicationIn(ApiModel):
     kind: Literal["sonarr", "radarr"]
     name: Annotated[str, Field(min_length=1, max_length=100)]
     base_url: Annotated[str, AfterValidator(validate_base_url)]
+    external_url: Annotated[str, AfterValidator(validate_base_url)] | None = None
     # Omit when editing to keep the stored key.
     api_key: Annotated[str, Field(min_length=1, pattern=r"^[\x21-\x7e]+$")] | None = None
     enabled: bool = True
@@ -110,6 +112,7 @@ def update(application_id: int, body: ApplicationIn, request: Request, db: Db) -
     application.api_key = key_for(application, body)
     application.name = body.name
     application.base_url = body.base_url
+    application.external_url = body.external_url
     application.enabled = body.enabled
     application.allow_search = body.allow_search
     application.allow_import = body.allow_import
