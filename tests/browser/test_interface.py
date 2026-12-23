@@ -361,3 +361,19 @@ def test_which_source_goes_first(page, library, upstream, tmp_path):
     dialog.get_by_role("button", name="Save").click()
     expect(dialog).to_have_count(0)
     assert order() == ["Stream", "Indexers"]
+
+
+def test_a_scan_that_finishes_while_the_page_loads_is_not_missed(page, library):
+    asked = []
+
+    def just_before_it_finished(route):
+        asked.append(route)
+        response = route.fetch()
+        if len(asked) > 1:
+            return route.fulfill(response=response)
+        rows = [row | {"status": "running"} for row in response.json()]
+        return route.fulfill(response=response, json=rows)
+
+    page.route("**/api/v1/system/event", just_before_it_finished)
+    page.reload()
+    expect(page.get_by_text("Success", exact=True)).to_have_count(2)
