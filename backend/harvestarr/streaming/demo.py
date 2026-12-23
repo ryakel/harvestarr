@@ -18,13 +18,14 @@ TITLES = (
 
 class DemoSite:
     seconds = 20
+    listed = 45 * 60  # as long as an episode, though making one that long would take a while
 
     def paused_for(self) -> float:
         return 0
 
     def videos(self, url: str, access: Access, limit: int | None = None) -> list[Video]:
         return [
-            Video(f"https://www.youtube.com/watch?v=demo{number}", title, self.seconds)
+            Video(f"https://www.youtube.com/watch?v=demo{number}", title, self.listed)
             for number, title in enumerate(TITLES, start=1)
         ][:limit]
 

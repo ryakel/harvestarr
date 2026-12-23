@@ -35,6 +35,7 @@ class Episode(ArrModel):
     episode_number: int
     has_file: bool
     monitored: bool
+    series_id: int = 0
     title: str = "TBA"
     tvdb_id: int = 0
     air_date_utc: UtcDate | None = None
@@ -98,6 +99,7 @@ def _finding(series: Series, episode: Episode, queue: QueueView, now: datetime) 
         season=episode.season_number,
         episode=episode.episode_number,
         release_date=episode.air_date_utc,
+        runtime=episode.runtime or series.runtime or None,
         upstream_id=episode.id,
         reason="missingFile",
         explanation="Sonarr tracks this episode but has no file for it.",

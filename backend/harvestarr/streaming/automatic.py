@@ -43,7 +43,16 @@ class Pass:
     may_ask: bool  # whether Sonarr may be asked to search without a click
     searches: int = 0
     failed: dict[int, str] = field(default_factory=dict)  # streams not usable this time
-    stale: dict[int, str] = field(default_factory=dict)  # usable, but only with an older list
+    remarks: dict[int, str] = field(default_factory=dict)  # usable, but not without a remark
+
+
+def too_short(video: Video, finding: Finding) -> bool:
+    """Whether Sonarr is sure to decline it as a sample. These are its own limits."""
+    if not video.duration or not finding.runtime or finding.season == 0:
+        return False
+    limits = ((3, 15), (10, 90), (30, 300))  # up to so many minutes, at least so many seconds
+    least = next((seconds for minutes, seconds in limits if finding.runtime <= minutes), 600)
+    return video.duration < least
 
 
 def may_try(last: Download | None) -> bool:
@@ -145,7 +154,7 @@ class Automatic:
                 return queued
             queued += self._try(finding, streams[finding.group_key], turn)
         ids = [stream.id for rows in streams.values() for stream, _ in rows]
-        self._note(ids, turn.stale | turn.failed)
+        self._note(ids, turn.remarks | turn.failed)
         if queued:
             logger.info("Queued %d videos by itself", queued)
         return queued
@@ -194,9 +203,16 @@ class Automatic:
                 continue
             tried = True
             if matched.problem:
-                turn.stale[stream.id] = matched.problem
-            if matched.videos:
-                first = matched.videos[0]
+                turn.remarks[stream.id] = matched.problem
+            videos = [video for video in matched.videos if not too_short(video, finding)]
+            if matched.videos and not videos:
+                turn.remarks[stream.id] = (
+                    f'The video found for "{finding.title}" is too short: Sonarr expects about '
+                    f"{finding.runtime} minutes and would decline it. If it is the right one, pick "
+                    "it yourself"
+                )
+            if videos:
+                first = videos[0]
                 if last is None or first.url != last.url:
                     choice = stream.id, first
                     break

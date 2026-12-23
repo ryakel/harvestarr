@@ -356,7 +356,7 @@ class Downloader:
             raise RefusedError(f"Can't write to {self.staging}: {error.strerror}") from error
         theirs = join(application.import_path or str(self.staging), row.folder)
         with self._client_factory(application) as client:
-            self._check(client, application, finding)
+            self._check(client, application, finding, row.automatic)
             if not can_see(client, theirs, name):
                 raise RefusedError(
                     f"{application.name} can't see the staging folder at {theirs}. "
@@ -373,7 +373,7 @@ class Downloader:
 
         with self._client_factory(application) as client:
             try:
-                self._check(client, application, finding)
+                self._check(client, application, finding, row.automatic)
                 size = video.stat().st_size
                 file, reason = review(
                     client, join(theirs, name), video.name, size, finding.upstream_id
@@ -397,7 +397,9 @@ class Downloader:
         status = "unknown" if action.status == "unknown" else "failed"
         return status, f"{action.message}. The video is kept in {row.folder}", True
 
-    def _check(self, client: SearchClient, application: Application, finding: Finding) -> None:
+    def _check(
+        self, client: SearchClient, application: Application, finding: Finding, automatic: bool
+    ) -> None:
         """Raise unless the episode still needs a file, going by Sonarr's own word."""
         with self._sessions() as session:
             fresh = session.get(Application, application.id)
@@ -406,7 +408,7 @@ class Downloader:
         if reason := self._searcher.out_of_scope(finding):
             raise RefusedError(reason)
         queue = open_for_search(client, application.kind)
-        if reason := self._searcher.live_refusal(client, application, finding, queue):
+        if reason := self._searcher.live_refusal(client, application, finding, queue, automatic):
             raise RefusedError(reason)
         if search_running(client, application.kind, finding.upstream_id):
             raise RefusedError(f"{application.name} is searching for it")

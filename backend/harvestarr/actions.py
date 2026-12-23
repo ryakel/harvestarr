@@ -214,7 +214,9 @@ class Searcher:
         return "This was already done in the last 10 minutes" if recent else None
 
     @staticmethod
-    def live_refusal(client, application: Application, finding: Finding, queue) -> str | None:
+    def live_refusal(
+        client, application: Application, finding: Finding, queue, automatic: bool = False
+    ) -> str | None:
         """What the application says right now, against what the last scan said."""
         acquisition, evidence = queue.lookup(finding.upstream_id)
         if acquisition != "none":
@@ -225,11 +227,11 @@ class Searcher:
             "tvdb": finding.external_ids.get("tvdbEpisode"),
             "number": (finding.season, finding.episode),
         }
-        return still_missing(client, application.kind, finding.upstream_id, expected)
+        return still_missing(client, application.kind, finding.upstream_id, expected, automatic)
 
     def _search_one(self, client, application, finding, queue, automatic) -> Action:
         try:
-            reason = self.live_refusal(client, application, finding, queue)
+            reason = self.live_refusal(client, application, finding, queue, automatic)
         except UpstreamError as error:
             return self._record(application, finding, "failed", redact(error), automatic=automatic)
         if reason:

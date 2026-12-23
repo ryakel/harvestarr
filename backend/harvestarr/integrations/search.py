@@ -13,7 +13,7 @@ from .arr import ArrModel, QueueView, check_identity, parse_list, read_queue
 from .client import ArrClient, ReadOnlyTransport, UpstreamError
 from .radarr import Movie
 from .releases import Release
-from .sonarr import Episode
+from .sonarr import Episode, Series
 
 COMMANDS = {"radarr": ("MoviesSearch", "movieIds"), "sonarr": ("EpisodeSearch", "episodeIds")}
 
@@ -187,11 +187,14 @@ def search_running(client: SearchClient, kind: str, upstream_id: int) -> bool:
     )
 
 
-def still_missing(client: SearchClient, kind: str, upstream_id: int, expected: dict) -> str | None:
+def still_missing(
+    client: SearchClient, kind: str, upstream_id: int, expected: dict, automatic: bool = False
+) -> str | None:
     """Look at the item as it is now. Return why it must not be searched, or None.
 
     Application ids can be reassigned when a library is rebuilt, so the item has to be
-    recognisably the same one and not just have the same id.
+    recognisably the same one and not just have the same id. Without a click, it must also still be
+    monitored.
     """
     if kind == "radarr":
         [movie] = parse_list(Movie, [client.get(f"api/v3/movie/{upstream_id}")], "movie")
@@ -200,7 +203,7 @@ def still_missing(client: SearchClient, kind: str, upstream_id: int, expected: d
             if expected["tmdb"]
             else (movie.title == expected["title"])
         )
-        has_file = movie.owned
+        has_file, monitored = movie.owned, movie.monitored
     else:
         [episode] = parse_list(Episode, [client.get(f"api/v3/episode/{upstream_id}")], "episode")
         same = (episode.season_number, episode.episode_number) == expected["number"] and (
@@ -208,9 +211,14 @@ def still_missing(client: SearchClient, kind: str, upstream_id: int, expected: d
             if expected["tvdb"]
             else episode.title == expected["title"]
         )
-        has_file = episode.has_file
+        has_file, monitored = episode.has_file, episode.monitored
+        if automatic and monitored:
+            series = client.get(f"api/v3/series/{episode.series_id}")
+            monitored = parse_list(Series, [series], "series")[0].monitored
     if not same:
         return "It has changed since the last scan. Scan again first"
     if has_file:
         return "It already has a file"
+    if automatic and not monitored:
+        return "It is no longer monitored"
     return None

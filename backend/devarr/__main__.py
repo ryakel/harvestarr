@@ -164,6 +164,10 @@ def create(kind: str, api_key: str = "demo", root: str = "/staging") -> FastAPI:
         def series() -> list:
             return rows("series")
 
+        @app.get("/api/v3/series/{series_id}")
+        def one_series(series_id: int) -> dict:
+            return item(library["series"], series_id)
+
         @app.get("/api/v3/episode")
         def episodes(seriesId: int) -> list:  # noqa: N803
             return library["episodes"].get(seriesId, [])

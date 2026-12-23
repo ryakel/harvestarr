@@ -43,6 +43,7 @@ class FindingDraft:
     season: int | None = None
     episode: int | None = None
     release_date: datetime | None = None
+    runtime: int | None = None  # in minutes, as the application expects it
 
 
 @dataclass(frozen=True)
