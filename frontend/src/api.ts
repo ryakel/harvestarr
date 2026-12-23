@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type Query, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
 /** The URL base, from the <base> tag the server adds. Empty in development. */
@@ -257,9 +257,14 @@ export function useRefreshAfterScans() {
     ].join();
   const previous = useRef(stamp);
   useEffect(() => {
-    if (previous.current !== undefined && stamp !== previous.current) {
-      void client.invalidateQueries({ predicate: ({ queryKey: [key] }) => !['tasks', 'downloads', 'releases'].includes(String(key)),
-      });
+    // The first time too: a scan may have finished while the rest of the page was loading.
+    if (stamp !== undefined && stamp !== previous.current) {
+      const affected = {
+        predicate: ({ queryKey: [key] }: Query) =>
+          !['tasks', 'downloads', 'releases'].includes(String(key)),
+      };
+      // A first load that is still under way would otherwise carry on, and bring the old state.
+      void client.cancelQueries(affected).then(() => client.invalidateQueries(affected));
     }
     previous.current = stamp;
   }, [client, stamp]);
