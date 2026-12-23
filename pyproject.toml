@@ -8,7 +8,7 @@ readme = "README.md"
 dependencies = [
     "alembic",
     "fastapi",
-    "httpx",
+    "httpx2",
     "pydantic",
     "pydantic-settings",
     "pyyaml>=6.0.3",

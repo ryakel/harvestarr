@@ -5,7 +5,7 @@ Sorted before test_real_apps.py on purpose: that one ends by breaking the downlo
 
 import json
 
-import httpx
+import httpx2
 import pytest
 
 from conftest import CASABLANCA, FIREFLY, LOOSE_MOVIE, docker
@@ -19,12 +19,12 @@ from harvestarr.integrations.search import SearchClient, search_running
 EPISODE = Wanted("episode", "Firefly", season=1, episode=6, tvdb_id=FIREFLY)
 
 
-class ByName(httpx.HTTPTransport):
+class ByName(httpx2.HTTPTransport):
     """Reach a container by its network name, so that its links work for other containers."""
 
     def __init__(self, address: str):
         super().__init__()
-        self._address = httpx.URL(address)
+        self._address = httpx2.URL(address)
 
     def handle_request(self, request):
         request.url = request.url.copy_with(host=self._address.host, port=self._address.port)

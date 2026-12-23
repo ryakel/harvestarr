@@ -1,4 +1,4 @@
-import httpx
+import httpx2
 import pytest
 
 from harvestarr.core.time import utcnow
@@ -25,9 +25,9 @@ def search(rows, wanted=EPISODE):
 
     def handler(request):
         asked.append(request.url.params)
-        return httpx.Response(200, json=rows)
+        return httpx2.Response(200, json=rows)
 
-    transport = httpx.MockTransport(handler)
+    transport = httpx2.MockTransport(handler)
     with ArrClient("http://prowlarr.test:9696", "k", transport=transport) as client:
         return search_prowlarr(client, wanted), asked
 
@@ -83,7 +83,7 @@ def test_paused_indexers_are_named():
             ]
         else:
             rows = [{"id": i, "name": f"I{i}", "enable": True} for i in (1, 2, 3)]
-        return httpx.Response(200, json=rows)
+        return httpx2.Response(200, json=rows)
 
-    with ArrClient("http://p.test", "k", transport=httpx.MockTransport(handler)) as client:
+    with ArrClient("http://p.test", "k", transport=httpx2.MockTransport(handler)) as client:
         assert unavailable_indexers(client, utcnow()) == ["I1"]

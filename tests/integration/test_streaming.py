@@ -2,7 +2,7 @@
 
 import time
 
-import httpx
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -347,5 +347,5 @@ def test_the_synthetic_sonarr_only_shows_its_own_folder(upstream, tmp_path):
         (f"{tmp_path}/../", []),
         ("/", []),
     ):
-        listing = httpx.get(url, params={"path": path}, headers={"X-Api-Key": "demo"}).json()
+        listing = httpx2.get(url, params={"path": path}, headers={"X-Api-Key": "demo"}).json()
         assert [row["name"] for row in listing["directories"]] == names
