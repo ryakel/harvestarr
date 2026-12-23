@@ -380,3 +380,42 @@ def test_a_scan_that_finishes_while_the_page_loads_is_not_missed(page, library):
     page.route("**/api/v1/system/event", just_before_it_finished)
     page.reload()
     expect(page.get_by_text("Success", exact=True)).to_have_count(2)
+
+
+def test_a_visit_starts_with_what_is_wanted_now(page, library):
+    page.goto(library.url)
+    choose_filter(page, "Not Yet Available")
+    expect(page.get_by_text("Showing: Not Yet Available")).to_be_visible()
+    page.goto(library.url)
+    expect(page.get_by_text("Showing: Wanted Now")).to_be_visible()
+    expect(row(page, "Glass Harbor")).to_be_visible()
+
+
+def test_a_stream_can_be_saved_before_the_lists_arrive(page, library):
+    url, api = library.url, page.context.request
+    [sonarr] = [a for a in api.get(f"{url}/api/v1/application").json() if a["kind"] == "sonarr"]
+    shared = {"title": "Kids", "url": "https://www.youtube.com/"}
+    shared = api.post(f"{url}/api/v1/stream/service", data=shared)
+    assert shared.ok, shared.text()
+    stream = {"applicationId": sonarr["id"], "seriesKey": "tvdb-series:400001"}
+    stream |= {"url": "@harbor", "serviceId": shared.json()["id"], "inherit": ["matching"]}
+    added = api.post(f"{url}/api/v1/stream", data=stream)
+    assert added.ok, added.text()
+
+    held = []
+    page.route("**/api/v1/stream/series", held.append)
+    page.goto(f"{url}/settings/streams")
+    page.get_by_role("button", name="Harbor Lights").click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog.get_by_label("Series").first).to_have_value(f"{sonarr['id']}/tvdb-series:400001")
+    dialog.get_by_label("Enabled").uncheck()
+    with page.expect_request(lambda request: request.method == "PUT"):
+        dialog.get_by_role("button", name="Save").click()
+
+
+def test_a_phone_does_not_zoom_in_on_a_field(page, library):
+    page.set_viewport_size({"width": 393, "height": 852})
+    page.goto(f"{library.url}/settings/sources")
+    size = "element => parseFloat(getComputedStyle(element).fontSize)"
+    assert page.get_by_label("First Choice").evaluate(size) >= 16
+    assert page.evaluate("document.querySelector('.page-body').scrollWidth") <= 393

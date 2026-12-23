@@ -59,6 +59,10 @@ export function Sources() {
         first choice on top, and you can still pick either. Automatic streams follow the order by
         themselves. Between Usenet and torrents, Sonarr&apos;s own delay profiles decide.
       </p>
+      <p className="muted">
+        This is only about Sonarr, because streams only cover series so far. Movies always come from
+        indexers, through Radarr.
+      </p>
       {options && <Precedence key={JSON.stringify(options)} saved={options} locked={locked} />}
       {editing && (
         <Editor source={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />

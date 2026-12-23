@@ -222,3 +222,5 @@ small.muted + .field { margin-top: 14px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 .plain { margin: 0; padding: 0; border: 0; min-width: 0; }
 .cookies { align-items: center; margin-bottom: 10px; }
+/* iPhones zoom in on a field with smaller text, and stay zoomed in. */
+@media (max-width: 768px), (pointer: coarse) { input, select, textarea { font-size: 16px !important; } }
