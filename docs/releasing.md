@@ -52,4 +52,5 @@ Nothing is released by itself.
 Vulnerabilities without a fix don't stop it, because nothing can be done about them yet. `trivy.yaml` holds
 these rules.
 
-`main` only accepts changes whose `test`, `image` and `commits` checks have passed.
+`main` only accepts changes whose `test`, `image` and `commits` checks have passed, and in which CodeQL
+finds no new high or critical security problem in our own code.
