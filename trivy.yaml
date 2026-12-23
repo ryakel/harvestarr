@@ -1,0 +1,11 @@
+# What stops a change from being merged or released. Trivy reads this file by itself.
+severity: [HIGH, CRITICAL]
+exit-code: 1
+vulnerability:
+  # Nothing can be done yet about those without a fix.
+  ignore-unfixed: true
+scan:
+  # yt-dlp's source includes a key that this site's own app uses. It isn't ours.
+  skip-files:
+    - "**/yt_dlp/extractor/shahid.py"
+    - "**/yt_dlp/extractor/__pycache__/shahid.*.pyc"

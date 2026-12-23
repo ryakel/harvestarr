@@ -20,7 +20,7 @@ jobs:
           python-version: "3.14"
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
       - run: pip install uv
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: make setup
@@ -45,12 +45,14 @@ jobs:
           context: .
           load: true
           tags: harvestarr:scan
-      # Pinned to a commit because tags can be moved. This is v0.36.0.
+      # What counts is in trivy.yaml. Pinned to a commit because tags can be moved. This is v0.36.0.
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
           image-ref: harvestarr:scan
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
-          # yt-dlp's source includes a key that this site's own app uses. It isn't ours.
-          skip-files: "**/yt_dlp/extractor/shahid.py,**/yt_dlp/extractor/__pycache__/shahid.*.pyc"
+          trivy-config: trivy.yaml
+      # The interface's packages can't be recognized in the image, so check what is locked too.
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: fs
+          scanners: vuln
+          trivy-config: trivy.yaml
