@@ -19,7 +19,7 @@ from harvestarr.database.models import (
     Stream,
     StreamOptions,
 )
-from harvestarr.streaming.automatic import Automatic
+from harvestarr.streaming.automatic import Automatic, too_short
 from harvestarr.streaming.downloads import RefusedError
 from harvestarr.streaming.site import StreamError, Video
 from harvestarr.streaming.videos import Videos
@@ -41,7 +41,7 @@ class Auto:
 
     def videos(self, url, access, limit=None):
         self.asked.append(url)
-        found = self.lists.get(url, [Video(LOW_TIDE, "Harbor Lights: Low Tide", 2)])
+        found = self.lists.get(url, [Video(LOW_TIDE, "Harbor Lights: Low Tide", 2700)])
         if isinstance(found, StreamError):
             raise found
         return found
@@ -121,6 +121,56 @@ def test_only_wanted_episodes(auto, values):
     assert auto.check() == 0
 
 
+@pytest.mark.parametrize("what", ["episode", "series"])
+def test_what_was_unmonitored_since_the_scan_is_left_alone(auto, what):
+    assert auto.check() == 1
+    library = auto.setup.server.state.library
+    rows = library["series"] if what == "series" else sum(library["episodes"].values(), [])
+    for row in rows:
+        row["monitored"] = False
+    auto.setup.downloader.work()
+    assert (auto.rows()[0].status, auto.rows()[0].message) == (
+        "failed",
+        "It is no longer monitored",
+    )
+    assert auto.setup.writes == []
+    # The user can still pick it.
+    row = auto.setup.start()
+    auto.setup.downloader.work()
+    assert auto.setup.get(row).status == "imported"
+
+
+def test_a_video_sonarr_would_decline_as_a_sample_is_not_downloaded(auto):
+    url = "https://www.youtube.com/@demo"
+    short = Video(TRAILER, "Harbor Lights: Low Tide", 599)
+    auto.lists[url] = [short]
+    assert auto.check() == 0
+    with auto.sessions() as session:
+        assert "too short" in session.get(Stream, auto.setup.stream_id).last_error
+    auto.asked.append("later")  # moves the clock, so the list is read again
+    auto.lists[url] = [short, Video(LOW_TIDE, "Harbor Lights: Low Tide", 600)]
+    assert auto.check() == 1
+    assert auto.rows()[0].url == LOW_TIDE
+
+
+@pytest.mark.parametrize(
+    ("runtime", "season", "seconds", "short"),
+    [
+        (3, 1, 14, True),
+        (3, 1, 15, False),
+        (10, 1, 89, True),
+        (30, 1, 299, True),
+        (30, 1, 300, False),
+        (31, 1, 599, True),
+        (80, 0, 5, False),  # Sonarr doesn't check specials
+        (None, 1, 5, False),
+        (80, 1, None, False),
+    ],
+)
+def test_too_short(runtime, season, seconds, short):
+    assert too_short(Video("", "", seconds), Finding(runtime=runtime, season=season)) == short
+
+
 def test_an_episode_without_a_date_counts_as_out(auto):
     auto.finding(release_date=None, availability="unknown")
     assert auto.check() == 1
@@ -187,7 +237,7 @@ def test_streams_are_tried_in_order(auto):
     second, first_url = "https://www.youtube.com/@second", "https://www.youtube.com/@demo"
     auto.add_stream(second)
     auto.lists[first_url] = []
-    auto.lists[second] = [Video(TRAILER, "Harbor Lights: Low Tide", 2)]
+    auto.lists[second] = [Video(TRAILER, "Harbor Lights: Low Tide", 2700)]
     assert auto.check() == 1
     assert auto.rows()[0].url == TRAILER
 
@@ -198,7 +248,7 @@ def test_after_a_failure_another_stream_gets_its_turn(auto, monkeypatch):
 
     second = "https://www.youtube.com/@second"
     auto.add_stream(second)
-    auto.lists[second] = [Video(TRAILER, "Harbor Lights: Low Tide", 2)]
+    auto.lists[second] = [Video(TRAILER, "Harbor Lights: Low Tide", 2700)]
     monkeypatch.setattr(auto.setup.site, "download", fail)
     tried = []
     for _ in range(3):

@@ -182,6 +182,7 @@ class Finding(Base):
     season: Mapped[int | None]
     episode: Mapped[int | None]
     release_date: Mapped[datetime | None]
+    runtime: Mapped[int | None]  # in minutes
     reason: Mapped[str] = mapped_column(String(32))
     explanation: Mapped[str]
     monitored: Mapped[bool]

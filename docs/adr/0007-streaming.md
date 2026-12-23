@@ -41,8 +41,9 @@ If Sonarr objects or the outcome is unclear, the video is kept until the user re
 
 **Automatic downloads** are off for every stream until turned on. After a good scan, Harvestarr
 goes through the open findings of those series that are monitored, not excluded and aired, and
-queues the first match. From there it is the same path as above, with every check. Specials count if
-they are monitored. It does not try an episode again if:
+queues the first match that is long enough: Sonarr is sure to decline a much shorter one as a sample,
+by limits that are copied here. From there it is the same path as above, with every check, and the
+episode must still be monitored. Specials count if they are monitored. It does not try an episode again if:
 
 - Sonarr declined the video or the outcome is unclear, so there is a kept video to look at
 - the user cancelled it
