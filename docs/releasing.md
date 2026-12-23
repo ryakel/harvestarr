@@ -37,4 +37,19 @@ The version is not written in the source. A build that isn't a release calls its
 
 Dependabot opens pull requests: every day for Python packages, every week for the interface, base images
 and GitHub Actions. Versions less than five days old wait, except yt-dlp and security fixes. Updates to
-what is shipped are `fix(deps)`, so they lead to a new version. Nothing is merged or released by itself.
+what is shipped are `fix(deps)`, so they lead to a new version.
+
+Small updates (minor and patch versions) merge themselves once every required check has passed. These wait
+for a person: major versions, base images, and yt-dlp's first version of a year, which counts as major.
+Nothing is released by itself.
+
+## What stops a release
+
+- Any failing test, including those with real Sonarr, Radarr and Prowlarr.
+- A high or critical vulnerability that has a fix, in the image or in the locked packages. The images for
+  both platforms are scanned again just before they are pushed.
+
+Vulnerabilities without a fix don't stop it, because nothing can be done about them yet. `trivy.yaml` holds
+these rules.
+
+`main` only accepts changes whose `test`, `image` and `commits` checks have passed.

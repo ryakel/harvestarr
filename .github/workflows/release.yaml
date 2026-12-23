@@ -70,6 +70,29 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      # Scan what is about to be pushed. The push below reuses these builds.
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          platforms: linux/amd64
+          build-args: VERSION=${{ env.VERSION }}
+          tags: harvestarr:amd64
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: harvestarr:amd64
+          trivy-config: trivy.yaml
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          platforms: linux/arm64
+          build-args: VERSION=${{ env.VERSION }}
+          tags: harvestarr:arm64
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: harvestarr:arm64
+          trivy-config: trivy.yaml
       - uses: docker/build-push-action@v7
         with:
           context: .
