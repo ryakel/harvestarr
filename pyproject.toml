@@ -2,7 +2,7 @@
 name = "harvestarr"
 version = "0.0.0" # not used: releases get theirs from the git tag
 description = "Finds what your Sonarr and Radarr libraries are missing, and explains why."
-requires-python = ">=3.13"
+requires-python = ">=3.15"
 license = "GPL-3.0-only"
 readme = "README.md"
 dependencies = [

@@ -5,7 +5,7 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
-FROM python:3.14-alpine AS backend
+FROM python:3.15-alpine AS backend
 RUN pip install --no-cache-dir uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
@@ -14,7 +14,7 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY backend/ backend/
 RUN uv sync --locked --no-dev --no-editable
 
-FROM python:3.14-alpine
+FROM python:3.15-alpine
 # Fixes newer than the base image, and nothing here installs packages at run time.
 RUN apk upgrade --no-cache && pip uninstall -y --root-user-action=ignore pip
 # yt-dlp merges and checks videos with ffmpeg, and runs YouTube's scripts in Deno's sandbox.

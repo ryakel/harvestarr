@@ -25,7 +25,7 @@ keeps its last good results and says so on the Status page.
 
 ## Try it with made-up data
 
-You need Python 3.13 or later, [uv](https://docs.astral.sh/uv/), Node 24 or later and ffmpeg.
+You need Python 3.15 or later, [uv](https://docs.astral.sh/uv/), Node 26 or later and ffmpeg.
 
     make setup
     make demo

@@ -44,7 +44,7 @@ def wait_until(check, what: str, seconds: float = 90):
         try:
             if result := check():
                 return result
-        except (httpx.HTTPError, KeyError):
+        except httpx.HTTPError, KeyError:
             pass
         if time.monotonic() > deadline:
             raise AssertionError(f"Timed out waiting for {what}")
@@ -70,7 +70,7 @@ class RealApp:
         prefix = kind.upper()
         docker(
             "run", "-d", "--name", self.stub, "--network", network,
-            "-v", f"{STUB}:/stub.py:ro", "python:3.14-alpine",
+            "-v", f"{STUB}:/stub.py:ro", "python:3.15-alpine",
             "python", "/stub.py", kind, *jobs,
         )  # fmt: skip
         docker(
@@ -202,7 +202,7 @@ class RealProwlarr:
         self.indexer = f"hv-{run}-indexer"
         docker(
             "run", "-d", "--name", self.indexer, "--network", network,
-            "-v", f"{INDEXER_STUB}:/stub.py:ro", "python:3.14-alpine",
+            "-v", f"{INDEXER_STUB}:/stub.py:ro", "python:3.15-alpine",
             "python", "/stub.py", f"{self.indexer}:8080", *titles,
         )  # fmt: skip
         docker(
