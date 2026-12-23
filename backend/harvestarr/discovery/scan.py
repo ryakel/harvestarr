@@ -34,10 +34,12 @@ class Scanner:
         sessions: sessionmaker[Session],
         client_factory: ClientFactory = default_client,
         scanned: Callable[[int, str], None] = lambda _application_id, _trigger: None,
+        failed: Callable[[int], None] = lambda _application_id: None,
     ):
         self._sessions = sessions
         self._client_factory = client_factory
         self.scanned = scanned  # told of each good scan
+        self.failed = failed  # and of each other one
         self._locks: dict[int, threading.Lock] = {}
         self._guard = threading.Lock()
         self.stopping = threading.Event()
@@ -120,6 +122,7 @@ class Scanner:
             self._record_failure(
                 application_id, run_id, message, isinstance(error, EmptyLibraryError)
             )
+            self.failed(application_id)
         self._prune(application_id)
         return run_id
 

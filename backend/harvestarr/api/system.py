@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from .. import __version__
 from ..core.auth import get_auth
 from ..core.time import utcnow
-from ..database.models import Application, Download, ScanRun, Stream
+from ..database.models import Application, Download, Notification, ScanRun, Stream
 from ..database.session import is_current
 from .deps import ApiModel, Config, Db
 
@@ -37,6 +37,8 @@ def ready(request: Request, response: Response) -> dict[str, str]:
         problems.append("downloads are not running")
     if not state.automatic.alive:
         problems.append("automatic downloads are not running")
+    if not state.notifier.alive:
+        problems.append("notifications are not running")
     if problems:
         response.status_code = 503
         return {"status": "; ".join(problems)}
@@ -155,7 +157,19 @@ def health(request: Request, db: Db) -> list[HealthOut]:
                     application_id=app.id,
                 )
             )
-    return checks + _stream_health(request, db)
+    return checks + _stream_health(request, db) + _notification_health(db)
+
+
+def _notification_health(db: Db) -> list[HealthOut]:
+    failing = select(Notification).where(Notification.enabled, Notification.last_error.is_not(None))
+    return [
+        HealthOut(
+            source="Notifications",
+            type="warning",
+            message=f"{row.name}: {row.last_error}. The last message was lost",
+        )
+        for row in db.scalars(failing.order_by(Notification.name))
+    ]
 
 
 def _stream_health(request: Request, db: Db) -> list[HealthOut]:

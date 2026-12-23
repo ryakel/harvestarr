@@ -18,6 +18,7 @@ Harvestarr reads Sonarr and Radarr, works out what is missing, and explains it.
   belong to Sonarr and Radarr. See ADR 8 before adding anything they already do.
 - **Streaming rules are a port.** `streaming/matching.py` must agree with the recorded decisions in
   `tests/fixtures`. Don't improve it by accident.
+- **Notification addresses are secrets.** Never log or return one, or put it in an error message.
 - **Only allowed sites.** Every address goes through `check_url`, and yt-dlp's generic extractor
   stays off. Never add a way around DRM.
 - **Use only synthetic data** in code, tests, docs and issues. No real library contents,
@@ -59,6 +60,7 @@ After changing `database/models.py`, add a migration with the next number as `re
 | `backend/harvestarr/actions.py` | Searches and grabs: recheck, record, send once |
 | `backend/harvestarr/releases.py` | Interactive search across sources |
 | `backend/harvestarr/streaming/` | Matching, yt-dlp, and the download worker |
+| `backend/harvestarr/notifications.py` | Messages to the user, sent from one background thread |
 | `backend/harvestarr/scheduler/` | One background thread |
 | `backend/harvestarr/api/` | HTTP routes. `wanted.py` defines what each filter means |
 | `backend/devarr/` | Synthetic Sonarr, Radarr and Prowlarr, with fault injection. Not shipped |

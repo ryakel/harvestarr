@@ -109,6 +109,7 @@ class Downloader:
         pause: tuple[float, float] = (5, 30),
         poll: float = 1,
         lock_file: Path | None = None,
+        finished: Callable[[int], None] = lambda _download_id: None,
     ):
         self._sessions = sessions
         self._searcher = searcher
@@ -119,6 +120,7 @@ class Downloader:
         self._pause = pause
         self._poll = poll
         self._lock_file = lock_file
+        self._finished = finished  # told of each download that ended, however it did
         self._stopping = threading.Event()
         self._wake = threading.Event()
         self._lock = threading.Lock()
@@ -322,6 +324,7 @@ class Downloader:
             self._current = None
             self._cancelled.discard(download_id)
         logger.info("Download for %s: %s", row.title, status)
+        self._finished(download_id)
         return True
 
     def _claim(self, download_id: int) -> bool:
