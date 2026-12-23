@@ -9,11 +9,11 @@ from fastapi import FastAPI, HTTPException
 
 def add_import_routes(app: FastAPI, library: dict, root: str) -> None:
     """Folders outside `root` don't exist, as if they weren't mounted."""
-    root = os.path.realpath(root)
+    root = os.path.join(os.path.realpath(root), "")
 
     def files_in(folder: str) -> list[Path]:
-        real = os.path.realpath(os.path.join(root, folder))
-        if not (real + os.sep).startswith(root + os.sep):
+        real = os.path.join(os.path.realpath(os.path.join(root, folder)), "")
+        if not real.startswith(root):
             return []
         # Under the name it was asked for, because a link in it is not part of the answer.
         return (
