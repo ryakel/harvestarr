@@ -146,6 +146,8 @@ td.release-title { min-width: 260px; }
 .collection header { display: flex; align-items: center; gap: 10px; }
 .collection h2 { margin: 0; font-size: 18px; }
 .collection header .icon-button { margin-left: auto; }
+.collection header .icon-button + .icon-button { margin-left: 0; }
+.choices { display: flex; flex-wrap: wrap; gap: 10px; }
 .collection ul { list-style: none; margin: 10px 0 0; padding: 0; }
 .collection li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 3px 0; }
 .collection-progress { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
@@ -212,6 +214,8 @@ small.muted + .field { margin-top: 14px; }
   .scrim { position: absolute; inset: 0; z-index: 25; background: rgb(0 0 0 / 50%); }
   .page-body { padding: 10px; }
   .toolbar { padding: 0; }
+  .toolbar-button { min-width: 54px; padding: 0 6px; }
+  .wide-only { display: none; }
   .toolbar-separator { margin: 10px 2px; }
   .evidence > div { grid-template-columns: 1fr; }
   .pager { flex-wrap: wrap; }

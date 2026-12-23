@@ -1,6 +1,8 @@
 """The HTTP API, end to end, with the real scheduler."""
 
+import sqlite3
 import time
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -184,6 +186,59 @@ def test_exclusions_persist_across_scans_and_can_be_undone(library):
 
     library.post("/api/v1/exclusion/remove", json={"findingIds": [record["id"]], "groups": [group]})
     assert hidden <= titles(library, path)
+
+
+def _snoozed(library, tmp_path, sql=None):
+    """The end of each exclusion, straight from the database, after changing them with sql."""
+    with sqlite3.connect(tmp_path / "config" / "harvestarr.db") as db:
+        if sql:
+            db.execute(sql)
+        return [until for (until,) in db.execute("SELECT until FROM exclusions")]
+
+
+def test_a_snoozed_item_comes_back(library, tmp_path):
+    path = "/api/v1/wanted/movie"
+    record = next(r for r in library.get(path).json()["records"] if r["title"] == "Glass Harbor")
+    body = {"findingIds": [record["id"]]}
+    for days in (90, 1):  # the last choice counts
+        assert library.post("/api/v1/exclusion", json=body | {"days": days}).status_code == 204
+    assert "Glass Harbor" not in titles(library, path)
+    (hidden,) = library.get(path, params={"filter": "excluded"}).json()["records"]
+    left = datetime.fromisoformat(hidden["snoozedUntil"]) - datetime.now(UTC)
+    assert hidden["excluded"] and timedelta(hours=23) < left <= timedelta(days=1)
+
+    _snoozed(library, tmp_path, "UPDATE exclusions SET until = '2020-01-01 00:00:00.000000'")
+    assert "Glass Harbor" in titles(library, path)
+    (back,) = library.get(path, params={"query": "Glass Harbor"}).json()["records"]
+    assert (back["excluded"], back["snoozedUntil"]) == (False, None)
+
+    library.post("/api/v1/exclusion", json=body)  # now for good, and a snooze doesn't shorten it
+    library.post("/api/v1/exclusion", json=body | {"days": 1})
+    assert _snoozed(library, tmp_path) == [None]
+    for days in (0, 366):
+        assert library.post("/api/v1/exclusion", json=body | {"days": days}).status_code == 422
+
+
+def test_a_snoozed_collection_comes_back(library, tmp_path):
+    def cartographer(filter):
+        rows = library.get("/api/v1/wanted/collection", params={"filter": filter}).json()
+        return next((c for c in rows if c["title"] == "The Cartographer Collection"), None)
+
+    group = [library.radarr_id, "tmdb-collection:900002"]
+    library.post("/api/v1/exclusion", json={"groups": [group], "days": 7})
+    assert cartographer("all") is None
+    assert cartographer("excluded")["snoozedUntil"]
+    # Its movie is hidden with it. Excluded for good by itself, it no longer has an end.
+    path = "/api/v1/wanted/movie"
+    (movie,) = library.get(path, params={"filter": "excluded"}).json()["records"]
+    assert movie["snoozedUntil"] == cartographer("excluded")["snoozedUntil"]
+    library.post("/api/v1/exclusion", json={"findingIds": [movie["id"]]})
+    (movie,) = library.get(path, params={"filter": "excluded"}).json()["records"]
+    assert movie["excluded"] and movie["snoozedUntil"] is None
+
+    _snoozed(library, tmp_path, "UPDATE exclusions SET until = '2020-01-01' WHERE until NOT NULL")
+    assert cartographer("all")["snoozedUntil"] is None
+    assert movie["title"] not in titles(library, path)
 
 
 def test_summary_matches_the_pages(library):

@@ -9,7 +9,7 @@ import threading
 from collections.abc import Callable
 from datetime import timedelta
 
-from sqlalchemy import and_, exists, or_, select, update
+from sqlalchemy import and_, bindparam, exists, or_, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from .core.redaction import redact
@@ -22,6 +22,7 @@ from .database.models import (
     Exclusion,
     Finding,
     Stream,
+    UtcDateTime,
 )
 from .integrations.arr import ACQUISITION_TEXT
 from .integrations.client import NotFoundError, UpstreamError
@@ -42,15 +43,20 @@ FOLLOW_FOR = timedelta(hours=1)  # how long to ask how a search ended
 ACTIVE_DOWNLOAD = ("queued", "downloading", "importing")
 
 
+# The time is read each time a query runs, not when this module loads.
+_now = bindparam("now", callable_=utcnow, type_=UtcDateTime())
+in_force = or_(Exclusion.until.is_(None), Exclusion.until > _now)  # not a snooze that ended
 _group_excluded = exists().where(
     Exclusion.application_id == Finding.application_id,
     Exclusion.scope == "group",
     Exclusion.key == Finding.group_key,
+    in_force,
 )
 _item_excluded = exists().where(
     Exclusion.application_id == Finding.application_id,
     Exclusion.scope == "item",
     Exclusion.key == Finding.key,
+    in_force,
 )
 excluded = or_(_item_excluded, _group_excluded)
 stream_covers = and_(

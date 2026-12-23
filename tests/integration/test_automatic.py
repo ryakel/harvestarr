@@ -193,6 +193,22 @@ def test_exclusions_hold(auto, scope):
     assert auto.check() == 0
 
 
+@pytest.mark.parametrize(("hours", "started"), [(1, 0), (-1, 1)])
+def test_a_snooze_holds_until_it_ends(auto, hours, started):
+    with auto.sessions.begin() as session:
+        session.add(
+            Exclusion(
+                application_id=auto.setup.server.id,
+                scope="group",
+                key=auto.setup.finding().group_key,
+                title="x",
+                created_at=utcnow(),
+                until=utcnow() + timedelta(hours=hours),
+            )
+        )
+    assert auto.check() == started
+
+
 def test_imports_turned_off(auto):
     auto.setup.allow(False)
     assert auto.check() == 0

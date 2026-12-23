@@ -96,12 +96,33 @@ def test_exclusions_survive_a_scan_and_a_reload(page, library):
     page.goto(f"{library.url}/wanted/episodes")
     expect(row(page, "The Great Puddle Rescue (Part 2)")).to_be_visible()
     expect(row(page, first)).to_have_count(0)
-    choose_filter(page, "Excluded")
+    choose_filter(page, "Excluded or Snoozed")
     expect(row(page, last)).to_be_visible()
     page.get_by_role("button", name=f"Restore {first}").click()
     expect(row(page, first)).to_have_count(0)
     choose_filter(page, "Wanted Now")
     expect(row(page, first)).to_be_visible()
+
+
+def test_snoozing(page, library, tmp_path):
+    page.goto(f"{library.url}/wanted/movies")
+    page.get_by_role("button", name="Snooze Glass Harbor").click()
+    page.screenshot(path=tmp_path / "snooze.png")
+    page.get_by_role("dialog").get_by_role("button", name="1 Week").click()
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    expect(row(page, "Glass Harbor")).to_have_count(0)
+    choose_filter(page, "Excluded or Snoozed")
+    expect(row(page, "Glass Harbor")).to_contain_text("Snoozed Until")
+    page.screenshot(path=tmp_path / "snoozed.png")
+    page.get_by_role("button", name="Restore Glass Harbor").click()
+    choose_filter(page, "Wanted Now")
+    expect(row(page, "Glass Harbor")).to_be_visible()
+
+    page.goto(f"{library.url}/wanted/collections")
+    page.screenshot(path=tmp_path / "collections.png")
+    page.get_by_role("button", name="Snooze The Cartographer Collection").click()
+    page.get_by_role("dialog").get_by_role("button", name="30 Days").click()
+    expect(page.get_by_role("heading", name="The Cartographer Collection")).to_have_count(0)
 
 
 def test_collections(page, library):
@@ -143,7 +164,7 @@ def test_a_phone_never_scrolls_sideways(page, library, path):
     expect(page.get_by_role("heading", name="Applications").first).to_be_attached()
 
 
-def test_searching_is_opt_in(page, library):
+def test_searching_is_opt_in(page, library, tmp_path):
     page.goto(f"{library.url}/wanted/movies")
     button = page.get_by_role("button", name="Search for Glass Harbor")
     expect(row(page, "Glass Harbor")).to_be_visible()
@@ -163,6 +184,10 @@ def test_searching_is_opt_in(page, library):
     # Already in the queue, so there is nothing to offer.
     expect(row(page, "Saltmarsh Rising")).to_be_visible()
     expect(page.get_by_role("button", name="Search for Saltmarsh Rising")).to_have_count(0)
+    page.set_viewport_size({"width": 375, "height": 812})  # the fullest toolbar
+    page.screenshot(path=tmp_path / "phone.png")
+    assert page.evaluate("document.documentElement.scrollWidth") <= 375
+    page.set_viewport_size({"width": 1280, "height": 900})
 
     page.get_by_role("link", name="Activity").click()
     page.get_by_role("link", name="History").click()

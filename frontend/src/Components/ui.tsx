@@ -73,6 +73,8 @@ export function Toolbar({ left, right }: { left?: ReactNode; right?: ReactNode }
 export function ToolbarButton(props: {
   icon: IconDefinition;
   label: string;
+  /** The rest of the label, left out on a phone. */
+  detail?: string;
   onClick: () => void;
   disabled?: boolean;
   busy?: boolean;
@@ -85,7 +87,10 @@ export function ToolbarButton(props: {
       disabled={props.disabled || props.busy}
     >
       <FontAwesomeIcon icon={props.busy ? faSpinner : props.icon} spin={props.busy} />
-      <span>{props.label}</span>
+      <span>
+        {props.label}
+        {props.detail && <span className="wide-only"> {props.detail}</span>}
+      </span>
     </button>
   );
 }

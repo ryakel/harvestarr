@@ -222,7 +222,7 @@ class MediaGroup(Base):
 
 
 class Exclusion(Base):
-    """A user's decision to stop hearing about an item or a whole group.
+    """A user's decision to stop hearing about an item or a whole group, for good or for a while.
 
     Kept apart from findings so it outlives them: an item that disappears and
     comes back is still excluded.
@@ -237,6 +237,7 @@ class Exclusion(Base):
     key: Mapped[str]
     title: Mapped[str]
     created_at: Mapped[datetime]
+    until: Mapped[datetime | None]  # when a snooze ends; empty means for good
 
 
 class ScanRun(Base):

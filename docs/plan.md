@@ -22,11 +22,11 @@ Library, Calendar and poster views.
 
 ## Phase 2: review and native actions
 
-Done: searches in Sonarr and Radarr, with a history (`docs/adr/0005`), and interactive search
+Done: snoozing, searches in Sonarr and Radarr, with a history (`docs/adr/0005`), and interactive search
 through Prowlarr, handing the chosen release to Sonarr or Radarr (`docs/adr/0006`). Left:
 
 1. The same for Newznab and Torznab indexers directly. On hold, see `docs/adr/0008`
-2. Adding an untracked movie to Radarr, snoozing, notifications
+2. Adding an untracked movie to Radarr, notifications
 
 ## Phase 3: streaming acquisition
 

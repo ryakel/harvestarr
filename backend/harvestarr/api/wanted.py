@@ -1,15 +1,23 @@
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import Field
-from sqlalchemy import Select, and_, case, exists, false, func, or_, select, true
+from sqlalchemy import Select, and_, case, delete, exists, false, func, or_, select, true
 from sqlalchemy.orm import Session
 
-from ..actions import ACTIVE_DOWNLOAD, blocked, stream_covers
+from ..actions import ACTIVE_DOWNLOAD, blocked, in_force, stream_covers
 from ..actions import excluded as excluded_now
 from ..core.time import utcnow
-from ..database.models import Application, Download, Exclusion, Finding, MediaGroup, Stream
+from ..database.models import (
+    Application,
+    Download,
+    Exclusion,
+    Finding,
+    MediaGroup,
+    Stream,
+    UtcDateTime,
+)
 from .deps import ApiModel, Db
 
 router = APIRouter(tags=["wanted"])
@@ -45,6 +53,7 @@ class FindingOut(ApiModel):
     first_seen_at: datetime
     last_seen_at: datetime
     excluded: bool
+    snoozed_until: datetime | None  # when it comes back, if it was not excluded for good
     can_search: bool
     can_stream: bool
     downloading: bool  # by Harvestarr itself
@@ -69,6 +78,7 @@ class CollectionOut(ApiModel):
     total: int
     owned: int
     excluded: bool
+    snoozed_until: datetime | None
     missing: list[FindingOut]
 
 
@@ -84,11 +94,37 @@ _downloading = exists().where(
     Download.finding_id == Finding.id, Download.status.in_(ACTIVE_DOWNLOAD)
 )
 _has_stream = exists().where(stream_covers, Stream.enabled)
-_collection_excluded = exists().where(
+_collection_exclusion = and_(
     Exclusion.application_id == MediaGroup.application_id,
     Exclusion.scope == "group",
     Exclusion.key == MediaGroup.key,
+    in_force,
 )
+_collection_excluded = exists().where(_collection_exclusion)
+_FOR_GOOD = datetime(9999, 1, 1, tzinfo=UTC)
+_last_exclusion = func.max(func.coalesce(Exclusion.until, _FOR_GOOD), type_=UtcDateTime())
+# An item can be excluded by itself and through its group. The one that lasts longest counts.
+_hidden_until = (
+    select(_last_exclusion)
+    .where(
+        Exclusion.application_id == Finding.application_id,
+        or_(
+            and_(Exclusion.scope == "item", Exclusion.key == Finding.key),
+            and_(Exclusion.scope == "group", Exclusion.key == Finding.group_key),
+        ),
+        in_force,
+    )
+    .correlate(Finding)
+    .scalar_subquery()
+)
+_collection_hidden_until = (
+    select(_last_exclusion).where(_collection_exclusion).correlate(MediaGroup).scalar_subquery()
+)
+
+
+def _snoozed_until(hidden_until: datetime | None) -> datetime | None:
+    return None if hidden_until == _FOR_GOOD else hidden_until
+
 
 SORTS = {
     "title": [Finding.sort_title, Finding.season, Finding.episode],
@@ -127,7 +163,7 @@ def _open(kind: str) -> Select:
             Application.name.label("application_name"),
             Application.kind.label("application_kind"),
             func.coalesce(Application.external_url, Application.base_url).label("address"),
-            excluded_now.label("excluded"),
+            _hidden_until.label("hidden_until"),
             and_(Application.enabled, Application.allow_search).label("allow_search"),
             and_(Application.enabled, Application.allow_import, _has_stream).label("allow_stream"),
             _downloading.label("downloading"),
@@ -138,14 +174,15 @@ def _open(kind: str) -> Select:
 
 
 def _finding_out(row) -> FindingOut:
-    finding, name, kind, address, excluded, allow_search, allow_stream, downloading = row
+    finding, name, kind, address, hidden_until, allow_search, allow_stream, downloading = row
     free = blocked(finding) is None and not downloading
     values = {column.name: getattr(finding, column.name) for column in Finding.__table__.columns}
     return FindingOut(
         **values,
         application_name=name,
         application_kind=kind,
-        excluded=bool(excluded),
+        excluded=hidden_until is not None,
+        snoozed_until=_snoozed_until(hidden_until),
         can_search=bool(allow_search) and free,
         can_stream=bool(allow_stream) and free,
         downloading=bool(downloading),
@@ -256,7 +293,7 @@ def wanted_collections(
 ) -> list[CollectionOut]:
     """Collections with at least one movie owned and at least one missing."""
     groups = db.execute(
-        select(MediaGroup, Application.name, _collection_excluded)
+        select(MediaGroup, Application.name, _collection_hidden_until)
         .join(Application)
         .where(_incomplete, COLLECTION_FILTERS[filter])
         .order_by(MediaGroup.sort_title, MediaGroup.id)
@@ -274,10 +311,11 @@ def wanted_collections(
             monitored=group.monitored,
             total=group.total,
             owned=group.owned,
-            excluded=bool(excluded),
+            excluded=hidden_until is not None,
+            snoozed_until=_snoozed_until(hidden_until),
             missing=missing.get((group.application_id, group.key), []),
         )
-        for group, name, excluded in groups
+        for group, name, hidden_until in groups
     ]
 
 
@@ -306,9 +344,19 @@ class ItemsIn(ApiModel):
     groups: Annotated[list[tuple[int, str]], Field(max_length=500)] = []  # (application id, key)
 
 
+class ExcludeIn(ItemsIn):
+    days: Annotated[int, Field(ge=1, le=365)] | None = None  # to snooze instead
+
+
 @router.post("/exclusion", status_code=204)
-def exclude(body: ItemsIn, db: Db) -> None:
-    """Exclude findings or whole collections/series. Repeating it changes nothing."""
+def exclude(body: ExcludeIn, db: Db) -> None:
+    """Exclude findings or whole collections/series, for good or for some days.
+
+    What is already excluded for good stays that way.
+    """
+    now = utcnow()
+    until = now + timedelta(days=body.days) if body.days else None
+    db.execute(delete(Exclusion).where(Exclusion.until <= now))
     wanted: dict[tuple[int, str, str], str] = {}
     for finding in db.scalars(select(Finding).where(Finding.id.in_(body.finding_ids))):
         wanted[(finding.application_id, "item", finding.key)] = finding.title
@@ -323,7 +371,7 @@ def exclude(body: ItemsIn, db: Db) -> None:
         wanted[(application_id, "group", key)] = group.title
     for (application_id, scope, key), title in wanted.items():
         present = db.scalar(
-            select(Exclusion.id).where(
+            select(Exclusion).where(
                 Exclusion.application_id == application_id,
                 Exclusion.scope == scope,
                 Exclusion.key == key,
@@ -336,9 +384,12 @@ def exclude(body: ItemsIn, db: Db) -> None:
                     scope=scope,
                     key=key,
                     title=title,
-                    created_at=utcnow(),
+                    created_at=now,
+                    until=until,
                 )
             )
+        elif present.until is not None:
+            present.until = until
     db.commit()
 
 

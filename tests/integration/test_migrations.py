@@ -22,6 +22,8 @@ def test_upgrading_keeps_everything_and_allows_nothing_new(tmp_path):
         )
     migrate(engine)
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT count(*) FROM exclusions")) == 1
+        assert connection.execute(text("SELECT until FROM exclusions")).all() == [
+            (None,)
+        ]  # for good
         assert connection.scalar(text("SELECT allow_search FROM applications")) == 0
     engine.dispose()
