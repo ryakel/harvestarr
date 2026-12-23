@@ -265,6 +265,16 @@ series:
     assert "negative offset" in notes
 
 
+def test_an_import_says_which_sections_it_leaves_out(start):
+    client = start()
+    text = "series: []\nx-off:\n  - {title: Harbor Lights, password: hunter2}\n"
+    response = client.post(f"{IMPORT}/preview", json={"content": text})
+    assert response.json()["notes"] == [
+        "x-off is left out, because Stream Harvestarr doesn't use it either"
+    ]
+    assert "hunter2" not in response.text
+
+
 def test_a_site_locked_by_the_environment_is_not_added(start):
     client = start(stream_domains="youtube.com")
     found = client.post(IMPORT, json={"content": CONFIG}).json()

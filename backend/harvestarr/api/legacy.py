@@ -39,6 +39,7 @@ KEYS = {
     "search": ("channel_search",),
 }
 KNOWN = {"title", "url", "service"} | {key for keys in KEYS.values() for key in keys}
+SECTIONS = {"streamharvestarr", "sonarrytdl", "sonarr", "ytdl", "services", "series"}
 OPTIONS = {
     "sleep_requests": "seconds between requests",
     "download_delay": "extra seconds between downloads",
@@ -149,6 +150,11 @@ class Importer:
             self._attempt("shared settings", entry, self._service)
         if application:
             self._series(application)
+        for name in self.file:
+            if name not in SECTIONS:
+                self.report.notes.append(
+                    f"{name} is left out, because Stream Harvestarr doesn't use it either"
+                )
 
     # Settings for everything
 
