@@ -16,20 +16,20 @@ def parse(kind: str, library: dict, title: str) -> dict:
     quality = "WEBDL-1080p" if "1080p" in title else "WEBDL-720p"
     info = {"quality": {"quality": {"name": quality}}}
     if kind == "radarr":
-        name = re.match(r"(.+)\.(\d{4})\.", title)
         for movie in library["movies"]:
-            if name and (slug(movie["title"]), str(movie["year"])) == name.groups():
+            if title.startswith(f"{slug(movie['title'])}.{movie['year']}."):
                 return {"title": title, "parsedMovieInfo": info, "movie": movie}
         return {"title": title, "parsedMovieInfo": info}
-    name = re.match(r"(.+)\.S(\d+)(?:E(\d+))?\.", title)
     episodes = []
     for series in library["series"]:
-        if name and slug(series["title"]) == name[1]:
+        name = slug(series["title"]) + "."
+        numbers = re.match(r"S(\d{1,4})(?:E(\d{1,4}))?\.", title.removeprefix(name))
+        if numbers and title.startswith(name):
             episodes = [
                 row
                 for row in library["episodes"][series["id"]]
-                if row["seasonNumber"] == int(name[2])
-                and name[3] in (None, f"{row['episodeNumber']:02}")
+                if row["seasonNumber"] == int(numbers[1])
+                and numbers[2] in (None, f"{row['episodeNumber']:02}")
             ]
     return {"title": title, "parsedEpisodeInfo": info, "episodes": episodes}
 
