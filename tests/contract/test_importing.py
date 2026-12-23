@@ -1,4 +1,4 @@
-"""Having a real Sonarr import a video. The videos are test pictures made by ffmpeg.
+"""Having a real Sonarr or Radarr import a video. The videos are test pictures made by ffmpeg.
 
 Sorted before test_real_apps.py on purpose: that one ends by breaking the download client.
 """
@@ -8,9 +8,9 @@ import subprocess
 import pytest
 from sqlalchemy import select
 
-from conftest import docker, wait_until
+from conftest import NOSFERATU, docker, wait_until
 from harvestarr.actions import Searcher
-from harvestarr.database.models import Application, Download, Finding, Stream
+from harvestarr.database.models import ALL_MOVIES, Application, Download, Finding, Stream
 from harvestarr.integrations.client import ArrClient, UpstreamError
 from harvestarr.integrations.imports import can_see, command_done, has_our_file
 from harvestarr.integrations.search import SearchClient
@@ -117,4 +117,70 @@ def test_an_import_that_copied_nothing_is_not_a_success(real_sonarr):
         command = client.start_import(file)
         with pytest.raises(UpstreamError, match="failed"):
             wait_until(lambda: command_done(client, command), "the import to end")
-        assert not has_our_file(client, episode["id"], 1)
+        assert not has_our_file(client, "sonarr", episode["id"], 1)
+
+
+@pytest.fixture
+def nosferatu(sessions, scanner, real_radarr):
+    """A movie that the real Radarr lacks, and a way to download it."""
+    movie = real_radarr.add_movie(NOSFERATU)
+    real_radarr.settle()
+    with sessions.begin() as session:
+        application = Application(
+            kind="radarr", name="Radarr", base_url=real_radarr.url, api_key=real_radarr.api_key,
+            allow_import=True, import_path="/staging",
+        )  # fmt: skip
+        session.add(application)
+        session.flush()
+        stream = Stream(
+            application_id=application.id, series_key=ALL_MOVIES,
+            series_title="All Movies", url="https://www.youtube.com/@demo",
+        )  # fmt: skip
+        session.add(stream)
+        session.flush()
+        application_id, stream_id = application.id, stream.id
+    scanner.scan(application_id, "manual")
+
+    def _run(seconds, runtime=None):
+        with sessions.begin() as session:
+            finding = session.scalar(select(Finding).where(Finding.upstream_id == movie["id"]))
+            assert 80 < finding.runtime < 110
+            finding.runtime = runtime
+            finding_id = finding.id
+        downloader = Downloader(
+            sessions, Searcher(sessions), Site(seconds), real_radarr.staging, poll=0.5
+        )
+        video = Video("https://www.youtube.com/watch?v=demo", "Nosferatu (1922)", seconds)
+        row = downloader.start(finding_id, stream_id, video)
+        assert downloader.work()
+        with sessions() as session:
+            return session.get(Download, row.id)
+
+    _run.movie = movie
+    yield _run
+    real_radarr.call("DELETE", f"movie/{movie['id']}", params={"deleteFiles": True})
+
+
+def test_radarr_imports_a_copy(nosferatu, real_radarr):
+    row = nosferatu(94 * 60, runtime=94)
+    assert (row.status, row.message) == ("imported", None)
+    movie = real_radarr.get(f"movie/{nosferatu.movie['id']}")
+    assert movie["hasFile"]
+    file = real_radarr.get(f"moviefile/{movie['movieFileId']}")
+    assert file["quality"]["quality"]["name"] == "WEBDL-720p"
+    assert docker("exec", real_radarr.name, "stat", "-c", "%s", file["path"]) == str(file["size"])
+    assert not (real_radarr.staging / row.folder).exists()
+
+
+def test_radarr_declines_a_video_that_is_too_short(nosferatu, real_radarr):
+    """Our own check of the length is off here, to see that Radarr has one too."""
+    row = nosferatu(20)
+    assert row.status == "failed"
+    assert "Radarr declined it" in row.message
+    assert "Sample" in row.message
+    assert not real_radarr.get(f"movie/{nosferatu.movie['id']}")["hasFile"]
+
+    # And that it says which movie it takes a file for.
+    [folder] = (real_radarr.staging / row.folder).iterdir()
+    [seen] = real_radarr.get("manualimport", folder=f"/staging/{row.folder}/{folder.name}")
+    assert seen["movie"]["id"] == nosferatu.movie["id"]

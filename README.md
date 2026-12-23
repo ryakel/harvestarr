@@ -14,9 +14,10 @@ searches, grabs or imports. It never deletes anything in them, or changes what i
   Harvestarr first rechecks the item and the queue, and lists every attempt in History
 - **Interactive Search**: see what your Prowlarr indexers have for an item and pick a release.
   Sonarr or Radarr then downloads and imports it, if it meets their own rules
-- **Streams**: tell it which YouTube channel or playlist a series is on. Interactive Search then
-  shows matching videos. Harvestarr downloads the one you pick, checks it and has Sonarr import
-  it. Set a stream to automatic, and it does this for every missing episode by itself
+- **Streams**: tell it which YouTube channel or playlist a series is on, or where to look for
+  movies. Interactive Search then shows matching videos. Harvestarr downloads the one you pick,
+  checks it and has Sonarr or Radarr import it. Set a series' stream to automatic, and it does this
+  for every missing episode by itself. For movies, you always pick
 - **Which goes first**: choose between indexers and streams, for everything or one series. Sonarr
   still picks the release and downloads it with its own client
 - **Exclusions**: hide a movie, an episode or a whole collection, and it stays hidden
@@ -59,15 +60,15 @@ containers with tiny libraries (`make contract`). Older versions are not support
 Coming from Stream Harvestarr? Under Settings > Streams, choose Import config.yml. It shows what
 would change first. Stop Stream Harvestarr before you make streams automatic, or both will download.
 
-1. Give Harvestarr and Sonarr the same extra folder, writable by Harvestarr, and enter it as the
+1. Give Harvestarr and Sonarr (and Radarr, for movies) the same extra folder, writable by Harvestarr, and enter it as the
    Staging Folder under Settings > General. It must not be inside your library.
    [How to set it up in Docker](docs/settings.md#staging-folder).
-2. Under Settings > Applications, turn on Allow Imports for Sonarr. If Sonarr sees the folder at
+2. Under Settings > Applications, turn on Allow Imports for Sonarr or Radarr. If it sees the folder at
    another path, enter that path there.
-3. Under Settings > Streams, add a series and its channel or playlist. Test shows which missing
-   episodes it finds.
+3. Under Settings > Streams, add a series, or All Movies, and its channel or playlist. Test shows
+   which missing episodes or movies it finds.
 
-4. To download without picking, turn on Automatic for a stream. After each scan, Harvestarr then
+4. To download episodes without picking, turn on Automatic for a stream. After each scan, Harvestarr then
    takes the first match for every monitored episode that is missing and has aired. Check with Test
    first: a wrong match would be imported as that episode.
 
@@ -85,11 +86,11 @@ also under Settings > General, and setting one here locks it there.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `HARVESTARR_STAGING_DIR` | empty | Where videos wait for Sonarr. Streams are off without it |
+| `HARVESTARR_STAGING_DIR` | empty | Where videos wait for Sonarr or Radarr. Streams are off without it |
 | `HARVESTARR_STREAM_DOMAINS` | `youtube.com,youtu.be` | Sites that streams may use |
 | `HARVESTARR_SCAN_INTERVAL_MINUTES` | `60` | Time between scans, at least 5 |
 | `HARVESTARR_LOG_LEVEL` | `INFO` | Log level |
-| `HARVESTARR_IMPORT_SERIES` | empty | If set, only these series are ever imported, whatever the interface says. Such as `tvdb-series:12345`, separated by commas |
+| `HARVESTARR_IMPORT_SERIES` | empty | If set, only these series are ever imported and no movies, whatever the interface says. Such as `tvdb-series:12345`, separated by commas |
 | `HARVESTARR_LOCK_FILE` | empty | An existing file. While another program holds a lock on it, no download or import starts |
 | `HARVESTARR_URL_BASE` | empty | Path when behind a reverse proxy, such as `/harvestarr` |
 | `HARVESTARR_TRUSTED_PROXIES` | `127.0.0.1` | Proxies whose `X-Forwarded-*` headers are believed |

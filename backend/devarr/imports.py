@@ -1,4 +1,7 @@
-"""How a synthetic Sonarr looks at folders and imports files. It reads them, and keeps nothing."""
+"""How a synthetic Sonarr or Radarr looks at folders and imports files.
+
+It reads them, and keeps nothing.
+"""
 
 import os
 import re
@@ -24,6 +27,17 @@ def add_import_routes(app: FastAPI, library: dict, root: str) -> None:
     app.state.rejections = []  # what to hold against every file
     app.state.import_works = True
     files: dict[int, dict] = {}
+
+    def movie_of(name: str) -> dict | None:
+        parsed = re.match(r"(.+) \((\d{4})\) ", name)
+        return next(
+            (
+                m
+                for m in library["movies"]
+                if parsed and [m["title"], str(m["year"])] == [*parsed.groups()]
+            ),
+            None,
+        )
 
     def episodes_of(name: str) -> tuple[dict | None, list[dict]]:
         parsed = re.match(r"(.+) - S(\d+)E(\d+) ", name)
@@ -51,38 +65,45 @@ def add_import_routes(app: FastAPI, library: dict, root: str) -> None:
         for path in files_in(folder):
             if not path.is_file():
                 continue
-            series, episodes = episodes_of(path.name)
             row = {
                 "path": str(path),
                 "size": path.stat().st_size,
-                "episodes": episodes,
                 "quality": {"quality": {"id": 3, "name": "WEBDL-1080p"}},
                 "languages": [{"id": 1, "name": "English"}],
                 "indexerFlags": 0,
-                "releaseType": "singleEpisode",
                 "rejections": [{"reason": text} for text in app.state.rejections],
             }
+            if "movies" in library:
+                movie = movie_of(path.name)
+                rows.append(row | ({"movie": movie} if movie else {}))
+                continue
+            series, episodes = episodes_of(path.name)
+            row |= {"episodes": episodes, "releaseType": "singleEpisode"}
             rows.append(row | ({"series": series} if series else {}))
         return rows
 
     def run_import(body: dict) -> dict:
         [file] = body["files"]
         app.state.imported.append(file)
-        if app.state.import_works:
-            for rows in library["episodes"].values():
-                for row in rows:
-                    if row["id"] in file["episodeIds"]:
-                        row["hasFile"], row["episodeFileId"] = True, row["id"]
-                        files[row["id"]] = {
-                            "id": row["id"],
-                            "size": Path(file["path"]).stat().st_size,
-                        }
+        if not app.state.import_works:
+            return {"id": 77, "name": "ManualImport", "status": "queued"}
+        if "movies" in library:
+            wanted, field = [file["movieId"]], "movieFileId"
+            items = library["movies"]
+        else:
+            wanted, field = file["episodeIds"], "episodeFileId"
+            items = [row for rows in library["episodes"].values() for row in rows]
+        for row in items:
+            if row["id"] in wanted:
+                row["hasFile"], row[field] = True, row["id"]
+                files[row["id"]] = {"id": row["id"], "size": Path(file["path"]).stat().st_size}
         return {"id": 77, "name": "ManualImport", "status": "queued"}
 
     app.state.run_import = run_import
 
+    @app.get("/api/v3/moviefile/{file_id}")
     @app.get("/api/v3/episodefile/{file_id}")
-    def episode_file(file_id: int) -> dict:
+    def media_file(file_id: int) -> dict:
         if file_id not in files:
             raise HTTPException(404)
         return files[file_id]

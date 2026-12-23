@@ -7,14 +7,14 @@
 | | Decides on a release or video | Downloads | Imports, names, upgrades |
 |---|---|---|---|
 | Indexers (Usenet, torrents) | Sonarr or Radarr, or the user in Interactive Search | Their download client | Sonarr or Radarr |
-| Streams | Harvestarr's matching rules, or the user | Harvestarr | Sonarr |
+| Streams | Harvestarr's matching rules, or the user. For movies, always the user | Harvestarr | Sonarr or Radarr |
 
 So Harvestarr has no connection to a Usenet or torrent client of its own. Sonarr and Radarr already
 have one. A download that they didn't start is one they don't know about: they can't import it
 reliably, replace it if it fails, or keep it from being downloaded twice.
 
 **Precedence** is between streams and indexers, for everything or for one stream. Interactive Search
-lists the first choice on top. For a series with an automatic stream:
+lists the first choice on top. For movies, that is all. For a series with an automatic stream:
 
 - **Streams first.** The first matching video is used. If none matches or the download fails, it is
   the indexers' turn.

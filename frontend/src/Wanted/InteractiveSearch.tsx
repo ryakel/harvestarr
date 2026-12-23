@@ -1,6 +1,7 @@
 import { faDownload } from '@fortawesome/free-solid-svg-icons';
 import { Link } from 'react-router';
 import {
+  ALL_MOVIES,
   type Finding,
   type Release,
   type Video,
@@ -32,7 +33,7 @@ export function InteractiveSearch({ finding, onClose }: { finding: Finding; onCl
     (row) =>
       row.enabled &&
       row.applicationId === finding.applicationId &&
-      row.seriesKey === finding.groupKey
+      row.seriesKey === (finding.kind === 'movie' ? ALL_MOVIES : finding.groupKey)
   );
   const streamsFirst = (stream?.prefer ?? options?.prefer ?? 'streams') === 'streams';
   const indexers = finding.canSearch && !!sources?.some((source) => source.enabled);
@@ -103,7 +104,7 @@ function Videos({ finding }: { finding: Finding }) {
       {!data && !error && (
         <>
           <Loading />
-          <p className="muted">Reading the videos of this series. A large channel takes a while.</p>
+          <p className="muted">Reading the videos of this stream. A large channel takes a while.</p>
         </>
       )}
       {error && <Alert tone="danger">{error.message}</Alert>}

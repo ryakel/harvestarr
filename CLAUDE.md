@@ -7,8 +7,8 @@ Harvestarr reads Sonarr and Radarr, works out what is missing, and explains it.
 
 - **Three permitted upstream writes,** through `SearchClient` in
   `integrations/search.py`: search for one item, hand over one release the user picked, and have
-  Sonarr import one video. A user starts each one, except for series with a stream that they set to
-  automatic: imports, and searches if they turned those on too. Scans use `ArrClient`, which can only GET. Adding any
+  Sonarr or Radarr import one video. A user starts each one, except for series with a stream that they set to
+  automatic: imports, and searches if they turned those on too. Movies are never automatic. Scans use `ArrClient`, which can only GET. Adding any
   other write needs the owner's explicit go-ahead. See ADRs 5 to 8 in `docs/adr`.
 - **A failed read is never an empty library.** Read everything first; only then call
   `reconcile()`. Anything incomplete raises `UpstreamError` and leaves the findings alone.

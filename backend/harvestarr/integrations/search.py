@@ -1,7 +1,7 @@
 """The only code that can ask an application to do something.
 
-It can start a search for one item, hand over one release the user picked, or have Sonarr
-import one video for one episode.
+It can start a search for one item, hand over one release the user picked, or have it
+import one video for one episode or movie.
 """
 
 import json
@@ -71,20 +71,11 @@ def _is_push(request: httpx2.Request) -> bool:
     )
 
 
-IMPORT_FIELDS = {
-    "path",
-    "seriesId",
-    "episodeIds",
-    "quality",
-    "languages",
-    "releaseGroup",
-    "indexerFlags",
-    "releaseType",
-}
+IMPORT_FIELDS = {"path", "quality", "languages", "releaseGroup", "indexerFlags"}
 
 
 def _is_import(request: httpx2.Request) -> bool:
-    """One file for one episode. Copied, so whatever happens Sonarr never touches our file."""
+    """One file for one episode or movie. Copied, so whatever happens our file isn't touched."""
     if request.method != "POST" or not request.url.path.endswith("/api/v3/command"):
         return False
     try:
@@ -94,9 +85,14 @@ def _is_import(request: httpx2.Request) -> bool:
     files = body.get("files") if isinstance(body, dict) else None
     if body != {"name": "ManualImport", "importMode": "copy", "files": files}:
         return False
-    if not isinstance(files, list) or len(files) != 1 or set(files[0]) != IMPORT_FIELDS:
+    if not isinstance(files, list) or len(files) != 1 or not isinstance(files[0], dict):
         return False
-    ids = files[0]["episodeIds"]
+    [file] = files
+    if set(file) == IMPORT_FIELDS | {"movieId"}:
+        return type(file["movieId"]) is int
+    if set(file) != IMPORT_FIELDS | {"seriesId", "episodeIds", "releaseType"}:
+        return False
+    ids = file["episodeIds"]
     return isinstance(ids, list) and len(ids) == 1 and type(ids[0]) is int
 
 
@@ -148,7 +144,7 @@ class SearchClient(ArrClient):
         return False, f"Declined: {reasons or 'no reason given'}"
 
     def start_import(self, file: dict) -> int:
-        """Have Sonarr copy a file into its library. Return the id of the command."""
+        """Have the application copy a file into its library. Return the id of the command."""
         response = self._send_once(
             "api/v3/command", {"name": "ManualImport", "importMode": "copy", "files": [file]}
         )

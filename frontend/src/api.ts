@@ -471,6 +471,9 @@ export const useStreamOptions = () =>
     queryFn: () => get<StreamOptions>('stream/options'),
   });
 
+/** The seriesKey of a stream that is for every movie a Radarr lacks. */
+export const ALL_MOVIES = 'movies';
+
 export interface Series {
   applicationId: number;
   applicationName: string;
@@ -481,7 +484,13 @@ export interface Series {
 export interface StreamTest {
   videos: number;
   examples: string[];
-  episodes: { season: number; episode: number; title: string; videos: string[] }[];
+  items: {
+    season: number | null;
+    episode: number | null;
+    year: number | null;
+    title: string;
+    videos: string[];
+  }[];
 }
 
 export const useStreams = () =>

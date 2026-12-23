@@ -231,37 +231,37 @@ function Editor({ application, onClose }: { application: Application | null; onC
           downloads what it finds, or a release you pick, by its own rules. Harvestarr only
           does this by itself if you turn that on under Settings &gt; Sources.
         </small>
-        {form.kind === 'sonarr' && (
-          <>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={form.allowImport}
-                onChange={(event) => set({ allowImport: event.target.checked })}
-              />
-              Allow Imports
-            </label>
-            <small className="muted">
-              Lets you download a missing episode from its stream. Harvestarr checks the video and
-              Sonarr copies it into the library. A file you already have is never replaced.
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={form.allowImport}
+            onChange={(event) => set({ allowImport: event.target.checked })}
+          />
+          Allow Imports
+        </label>
+        <small className="muted">
+          Lets you download a missing {form.kind === 'sonarr' ? 'episode' : 'movie'} from a stream.
+          Harvestarr checks the video and {form.kind === 'sonarr' ? 'Sonarr' : 'Radarr'} copies it
+          into the library. A file you already have is never replaced.
+        </small>
+        {form.allowImport && !status?.stagingDirectory && (
+          <Alert tone="warning">
+            Downloads also need a staging folder. Set it under Settings &gt; General.
+          </Alert>
+        )}
+        {form.allowImport && (
+          <label className="field">
+            <span>Staging Folder in {form.kind === 'sonarr' ? 'Sonarr' : 'Radarr'}</span>
+            <input
+              placeholder={status?.stagingDirectory ?? '/staging'}
+              value={form.importPath ?? ''}
+              onChange={(event) => set({ importPath: event.target.value || null })}
+            />
+            <small>
+              Only if {form.kind === 'sonarr' ? 'Sonarr' : 'Radarr'} sees the same folder at another
+              path
             </small>
-            {form.allowImport && !status?.stagingDirectory && (
-              <Alert tone="warning">
-                Downloads also need a staging folder. Set it under Settings &gt; General.
-              </Alert>
-            )}
-            {form.allowImport && (
-              <label className="field">
-                <span>Staging Folder in Sonarr</span>
-                <input
-                  placeholder={status?.stagingDirectory ?? '/staging'}
-                  value={form.importPath ?? ''}
-                  onChange={(event) => set({ importPath: event.target.value || null })}
-                />
-                <small>Only if Sonarr sees the same folder at another path</small>
-              </label>
-            )}
-          </>
+          </label>
         )}
       </form>
       {test.data && <Alert tone="success">Connected to version {test.data.version}</Alert>}

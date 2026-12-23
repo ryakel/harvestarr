@@ -275,8 +275,8 @@ def app(tmp_path, upstream):
 def test_the_whole_way_through_the_api(app):
     body = STREAM | {"applicationId": app.application_id}
     tested = app.post("/api/v1/stream/test", json=body).json()
-    assert tested["videos"] == 5
-    low_tide = next(row for row in tested["episodes"] if row["title"] == "Low Tide")
+    assert tested["videos"] == 7
+    low_tide = next(row for row in tested["items"] if row["title"] == "Low Tide")
     assert low_tide["videos"] == [
         "Slow Tide Rising | Coastal Music",  # what "require" is for
         "Harbor Lights: Low Tide (Part 1/3)",
@@ -291,12 +291,12 @@ def test_the_whole_way_through_the_api(app):
     assert app.get("/api/v1/stream").json() == [created.json()]
     second = app.post("/api/v1/stream", json=body | {"url": f"{body['url']}/videos"}).json()
     found = app.get("/api/v1/video", params={"findingId": episode}).json()
-    assert ([v["title"] for v in found["videos"]][0], found["checked"]) == (VIDEO.title, 10)
+    assert ([v["title"] for v in found["videos"]][0], found["checked"]) == (VIDEO.title, 14)
     assert len(found["videos"]) == 3  # what both have is shown once
     assert app.delete(f"/api/v1/stream/{second['id']}").status_code == 204
 
     found = app.get("/api/v1/video", params={"findingId": episode}).json()
-    assert ([v["title"] for v in found["videos"]], found["checked"]) == ([VIDEO.title], 5)
+    assert ([v["title"] for v in found["videos"]], found["checked"]) == ([VIDEO.title], 7)
     picked = app.post("/api/v1/video", json={"videoId": found["videos"][0]["id"]})
     assert picked.json()["status"] == "queued"
 
@@ -330,12 +330,6 @@ def test_bad_streams_are_refused(app, change):
     body = STREAM | {"applicationId": app.application_id} | change
     assert app.post("/api/v1/stream", json=body).status_code in (400, 404, 422)
     assert app.get("/api/v1/stream").json() == []
-
-
-def test_radarr_cannot_be_allowed_to_import(app):
-    body = {"kind": "radarr", "name": "R", "baseUrl": "http://r:1", "apiKey": "k"}
-    response = app.post("/api/v1/application", json=body | {"allowImport": True})
-    assert response.status_code == 422
 
 
 def test_the_synthetic_sonarr_only_shows_its_own_folder(upstream, tmp_path):

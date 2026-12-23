@@ -1,4 +1,4 @@
-"""Find the videos that could be a missing episode."""
+"""Find the videos that could be a missing episode or movie."""
 
 import re
 import threading
@@ -7,13 +7,35 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from ..database.models import Finding
 from .config import Access, StreamConfig
-from .matching import Rules, matches, names_a_part, search_url, title_pattern
+from .matching import (
+    Rules,
+    matches,
+    names_a_part,
+    search_url,
+    straight_quotes,
+    title_pattern,
+)
 from .site import StreamError, Video
 
 FRESH_SECONDS = 900
 KEEP_LISTS = 50
 FIRST_RESULTS = 20
+
+
+@dataclass(frozen=True)
+class Movie:
+    title: str
+    year: int | None = None
+    runtime: int | None = None  # in minutes
+
+
+def sought(finding: Finding) -> str | Movie:
+    """What to look for: the title of an episode, or a movie."""
+    if finding.kind == "movie":
+        return Movie(finding.title, finding.year, finding.runtime)
+    return finding.title
 
 
 class Lister(Protocol):
@@ -36,7 +58,48 @@ def rules_for(stream: StreamConfig, episode_title: str) -> Rules:
     )
 
 
-def pick(stream: StreamConfig, episode_title: str, videos: list[Video]) -> list[Video]:
+def plausible(seconds: float | None, minutes: int | None) -> bool:
+    """Whether a video can be a movie of that length. Trailers, clips and compilations can't."""
+    return not seconds or not minutes or 0.75 <= seconds / 60 / minutes <= 1.5
+
+
+def _pick_movie(stream: StreamConfig, movie: Movie, videos: list[Video]) -> list[Video]:
+    """Stricter than for episodes, because the stream isn't about this one title.
+
+    The title must be there as whole words, a year must not be another one, and the length must
+    be possible. The user still picks.
+    """
+
+    def plain(text: str) -> str:
+        return straight_quotes(text).replace("&", "and")
+
+    title = movie.title
+    if stream.sonarr_match:
+        title = re.sub(stream.sonarr_match, stream.sonarr_replace, title)
+    if not title.strip():
+        return []
+    pattern = re.compile(rf"(?<!\w)(?:{title_pattern(plain(title))})(?!\w)", re.IGNORECASE)
+    rules = rules_for(stream, title)
+
+    def fits(video: Video) -> bool:
+        # An empty pattern leaves the rules about the title as the site has it.
+        if not matches(video.title, "", rules) or not plausible(video.duration, movie.runtime):
+            return False
+        text = rules.site[0].sub(rules.site[1], video.title) if rules.site else video.title
+        if not pattern.search(plain(text)):
+            return False
+        # Not the year in a title such as "Blade Runner 2049".
+        rest = pattern.sub(" ", plain(video.title), count=1)
+        years = [int(year) for year in re.findall(r"\b(?:19|20)\d\d\b", rest)]
+        return not (movie.year and years) or any(abs(year - movie.year) <= 1 for year in years)
+
+    return [video for video in videos if fits(video)]
+
+
+def pick(stream: StreamConfig, wanted: str | Movie, videos: list[Video]) -> list[Video]:
+    if isinstance(wanted, Movie):
+        return _pick_movie(stream, wanted, videos)
+    episode_title = wanted
     if stream.sonarr_match:
         episode_title = re.sub(stream.sonarr_match, stream.sonarr_replace, episode_title)
     if not episode_title.strip():
@@ -77,15 +140,16 @@ class Videos:
                 del self._lists[next(iter(self._lists))]
             return videos, None
 
-    def find(self, stream: StreamConfig, episode_title: str) -> Matched:
+    def find(self, stream: StreamConfig, wanted: str | Movie) -> Matched:
         checked = 0
-        if stream.channel_search and (url := search_url(stream.url, episode_title)):
+        title = wanted.title if isinstance(wanted, Movie) else wanted
+        if stream.channel_search and (url := search_url(stream.url, title)):
             # Usually one of the first results. If not, read them all before the whole channel.
             for limit in (FIRST_RESULTS, None):
                 with self._lock:
                     videos = self._site.videos(url, stream.access, limit)
                 checked = max(checked, len(videos))
-                if found := pick(stream, episode_title, videos):
+                if found := pick(stream, wanted, videos):
                     return Matched(found, checked)
         videos, problem = self.all(stream)
-        return Matched(pick(stream, episode_title, videos), max(checked, len(videos)), problem)
+        return Matched(pick(stream, wanted, videos), max(checked, len(videos)), problem)

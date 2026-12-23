@@ -117,7 +117,7 @@ function GeneralForm({ saved, frozen }: { saved: GeneralSettings; frozen: boolea
           />
           {help(
             'stagingDir',
-            'Where videos wait for Sonarr, which must be able to read it too. Keep it outside your library. In Docker, mount it first'
+            'Where videos wait for Sonarr or Radarr, which must be able to read it too. Keep it outside your library. In Docker, mount it first'
           )}
         </label>
         <label className="field">

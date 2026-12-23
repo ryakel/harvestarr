@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import {
+  ALL_MOVIES,
   type Service,
   type Preference,
   type ServiceInput,
@@ -164,6 +165,7 @@ export function StreamEditor({ stream, onClose }: { stream: Stream | null; onClo
   const service = services?.find((row) => row.id === form.serviceId);
   // Until the lists are here, don't let the browser object to what is already saved.
   const loading = form.serviceId !== null && !services;
+  const movies = form.seriesKey === ALL_MOVIES;
   const relative = !!service?.url || loading;
   const unlisted =
     stream &&
@@ -186,17 +188,18 @@ export function StreamEditor({ stream, onClose }: { stream: Stream | null; onClo
       }
     >
       <label className="field">
-        <span>Series</span>
+        <span>For</span>
         <select
           required
           value={form.seriesKey && `${form.applicationId}/${form.seriesKey}`}
           onChange={(event) => {
             const [applicationId, seriesKey] = event.target.value.split('/');
-            set({ applicationId: Number(applicationId), seriesKey });
+            const automatic = form.automatic && seriesKey !== ALL_MOVIES;
+            set({ applicationId: Number(applicationId), seriesKey, automatic });
           }}
         >
           <option value="" disabled>
-            Choose a series
+            Choose a series or all movies
           </option>
           {unlisted && (
             <option value={`${stream.applicationId}/${stream.seriesKey}`}>{stream.seriesTitle}</option>
@@ -276,18 +279,27 @@ export function StreamEditor({ stream, onClose }: { stream: Stream | null; onClo
         />
         Enabled
       </label>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={form.automatic}
-          onChange={(event) => set({ automatic: event.target.checked })}
-        />
-        Automatic
-      </label>
-      <small className="muted">
-        Downloads the first match for every monitored episode that is missing, after each scan and
-        without asking. Test the rules first. A file you already have is never replaced.
-      </small>
+      {movies ? (
+        <small className="muted">
+          Interactive Search on a missing movie looks here. You always pick the video yourself. It
+          must have the title, not another year, and about the length Radarr expects.
+        </small>
+      ) : (
+        <>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={form.automatic}
+              onChange={(event) => set({ automatic: event.target.checked })}
+            />
+            Automatic
+          </label>
+          <small className="muted">
+            Downloads the first match for every monitored episode that is missing, after each scan
+            and without asking. Test the rules first. A file you already have is never replaced.
+          </small>
+        </>
+      )}
       <label className="field">
         <span>Goes First</span>
         <select
@@ -296,7 +308,7 @@ export function StreamEditor({ stream, onClose }: { stream: Stream | null; onClo
         >
           <option value="">As set under Settings &gt; Sources</option>
           <option value="streams">This stream</option>
-          <option value="indexers">Indexers, through Sonarr</option>
+          <option value="indexers">Indexers, through {movies ? 'Radarr' : 'Sonarr'}</option>
         </select>
       </label>
       <StreamFields
@@ -304,29 +316,32 @@ export function StreamEditor({ stream, onClose }: { stream: Stream | null; onClo
         set={set}
         inherit={form.inherit}
         hasPassword={stream?.hasPassword ?? false}
+        movies={movies}
       />
-      {test.data && <TestResult result={test.data} />}
+      {test.data && <TestResult result={test.data} noun={movies ? 'movies' : 'episodes'} />}
       {test.error && <Alert tone="danger">{test.error.message}</Alert>}
     </EditorModal>
   );
 }
 
-function TestResult({ result }: { result: StreamTest }) {
-  const found = result.episodes.filter((episode) => episode.videos.length);
+function TestResult({ result, noun }: { result: StreamTest; noun: string }) {
+  const found = result.items.filter((item) => item.videos.length);
   return (
     <>
       <Alert tone={found.length ? 'success' : 'warning'}>
-        {result.videos} videos. They match {found.length} of {result.episodes.length} missing
-        episodes.
+        {result.videos} videos. They match {found.length} of {result.items.length} missing{' '}
+        {noun}.
       </Alert>
       {found.length === 0 && result.examples.length > 0 && (
         <p className="muted">Videos are called, for example: {result.examples.join(' · ')}</p>
       )}
       <dl className="evidence">
         {found.map((row) => (
-          <div key={`${row.season}x${row.episode}`}>
+          <div key={`${row.season}x${row.episode} ${row.title} ${row.year}`}>
             <dt>
-              {row.season}x{String(row.episode).padStart(2, '0')} {row.title}
+              {row.episode === null
+                ? `${row.title}${row.year ? ` (${row.year})` : ''}`
+                : `${row.season}x${String(row.episode).padStart(2, '0')} ${row.title}`}
             </dt>
             <dd>
               {row.videos.map((title) => (

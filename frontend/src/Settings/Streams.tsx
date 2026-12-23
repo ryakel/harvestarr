@@ -30,6 +30,10 @@ export function Streams() {
   const [moving, setMoving] = useState(false);
   const locked = status?.demo ?? true;
   const allowed = applications?.some((app) => app.allowImport);
+  // Streams that can't do anything, because their application doesn't take videos.
+  const idle = applications?.filter(
+    (app) => !app.allowImport && data?.some((row) => row.enabled && row.applicationId === app.id)
+  );
   return (
     <PageContent title="Streams">
       <h2 className="section-title">Streams</h2>
@@ -37,7 +41,8 @@ export function Streams() {
         Where the episodes of a series can be found online, such as a YouTube channel or playlist.
         Pick a video in Interactive Search, or set a stream to automatic and Harvestarr downloads
         what is missing after each scan. A series can have several; they are tried in the order you
-        added them. Only add videos you are allowed to download.
+        added them. A stream can also be for all movies that Radarr is missing, and then you always
+        pick. Only add videos you are allowed to download.
       </p>
       {status && !status.stagingDirectory && (
         <Alert tone="warning">
@@ -46,12 +51,19 @@ export function Streams() {
       )}
       {applications && !allowed && (
         <Alert tone="warning">
-          Turn on Allow Imports for Sonarr under Settings &gt; Applications.
+          Turn on Allow Imports for Sonarr or Radarr under Settings &gt; Applications.
+        </Alert>
+      )}
+      {allowed && !!idle?.length && (
+        <Alert tone="warning">
+          Streams for {idle.map((app) => app.name).join(', ')} do nothing until you turn on Allow
+          Imports for it under Settings &gt; Applications.
         </Alert>
       )}
       {!!status?.importSeries.length && (
         <Alert tone="info">
-          HARVESTARR_IMPORT_SERIES limits downloads to: {status.importSeries.join(', ')}
+          HARVESTARR_IMPORT_SERIES limits downloads to: {status.importSeries.join(', ')}. That rules
+          out movies
         </Alert>
       )}
       {error && <Alert tone="danger">{error.message}</Alert>}

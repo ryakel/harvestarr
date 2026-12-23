@@ -29,6 +29,7 @@ BACK_TO_THE_FUTURE = (105, 165, 196)  # TMDB. A finished trilogy
 AVATAR_5 = 393209  # TMDB. Not due until 2031
 LOOSE_MOVIE = 19185  # TMDB. Night of the Living Dead (1990), in no collection
 CASABLANCA = 289  # TMDB. The 1942 film. Added and removed by one test
+NOSFERATU = 653  # TMDB. The 1922 film. Likewise
 
 
 def docker(*args: str) -> str:
@@ -150,8 +151,10 @@ def docker_run():
 
 
 @pytest.fixture(scope="session")
-def real_radarr(docker_run):
+def real_radarr(docker_run, tmp_path_factory):
     run, network = docker_run
+    staging = tmp_path_factory.mktemp("staging").resolve()
+    staging.chmod(0o755)
     app = RealApp(
         "radarr", network, run,
         (
@@ -159,7 +162,9 @@ def real_radarr(docker_run):
             "Avatar.5.2031.1080p.BluRay.x264-TEST",
             "Night.of.the.Living.Dead.1990.1080p.BluRay.x264-TEST",
         ),
+        staging,
     )  # fmt: skip
+    app.staging = staging
     docker("exec", app.name, "sh", "-c", "mkdir -p /movies && chmod 777 /movies")
     app.call("POST", "rootfolder", json={"path": "/movies"})
     profile = app.get("qualityprofile")[0]["id"]
