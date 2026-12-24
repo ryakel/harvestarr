@@ -4,13 +4,22 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from ..core.time import utcnow
-from ..discovery.types import Availability, DiscoveryResult, Evidence, FindingDraft, GroupDraft
+from ..discovery.types import (
+    Availability,
+    DiscoveryResult,
+    Evidence,
+    FindingDraft,
+    GroupDraft,
+    ItemDraft,
+)
 from .arr import (
     ArrModel,
+    Image,
     QueueView,
     UtcDate,
     page_of,
     parse_list,
+    poster_version,
     read_queue,
     released_evidence,
 )
@@ -32,6 +41,9 @@ class Series(ArrModel):
     series_type: str = "standard"
     runtime: int = 0
     statistics: SeriesStatistics | None = None
+    year: int = 0
+    added: UtcDate | None = None
+    images: list[Image] = []
 
     @property
     def key(self) -> str:
@@ -130,6 +142,7 @@ def discover_sonarr(client: ArrClient, cancelled: Callable[[], bool]) -> Discove
     now = utcnow()
     findings: list[FindingDraft] = []
     groups: list[GroupDraft] = []
+    items: list[ItemDraft] = []
     for series in library:
         if cancelled():
             raise UpstreamError("Harvestarr is shutting down")
@@ -153,4 +166,24 @@ def discover_sonarr(client: ArrClient, cancelled: Callable[[], bool]) -> Discove
                 seasons=sorted({episode.season_number for episode in episodes}),
             )
         )
-    return DiscoveryResult(findings, groups, library_size=len(library))
+        items.append(
+            ItemDraft(
+                key=series.key,
+                kind="series",
+                upstream_id=series.id,
+                title=series.title,
+                sort_title=(series.sort_title or series.title).lower(),
+                year=series.year or None,
+                added_at=series.added,
+                monitored=series.monitored,
+                total=len(regular),
+                owned=sum(episode.has_file for episode in regular),
+                missing=sum(
+                    not episode.has_file and _availability(series, episode, now) == "available"
+                    for episode in regular
+                ),
+                page=page_of("series", series.title_slug),
+                poster=poster_version(series.images),
+            )
+        )
+    return DiscoveryResult(findings, groups, library_size=len(library), items=items)

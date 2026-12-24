@@ -6,7 +6,7 @@ from datetime import datetime
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from ..database.models import Application, Finding, MediaGroup, OwnedMovie
+from ..database.models import Application, Finding, LibraryItem, MediaGroup
 from .types import DiscoveryResult
 
 
@@ -58,10 +58,26 @@ def reconcile(
     session.add_all(
         MediaGroup(application_id=application.id, **asdict(group)) for group in groups.values()
     )
-    session.execute(delete(OwnedMovie).where(OwnedMovie.application_id == application.id))
-    session.add_all(
-        OwnedMovie(application_id=application.id, tmdb_id=tmdb_id)
-        for tmdb_id in result.owned_movies
-    )
+    _store_library(session, application, result)
     application.library_size = result.library_size
     return Changes(added=added, resolved=resolved, open=len(drafts))
+
+
+def _store_library(session: Session, application: Application, result: DiscoveryResult) -> None:
+    """Update in place, so that open pages and stored posters keep their ids."""
+    stored = {
+        row.key: row
+        for row in session.scalars(
+            select(LibraryItem).where(LibraryItem.application_id == application.id)
+        )
+    }
+    items = {item.key: item for item in result.items}
+    for key, item in items.items():
+        row = stored.pop(key, None)
+        if row is None:
+            row = LibraryItem(application_id=application.id)
+            session.add(row)
+        for name, value in asdict(item).items():
+            setattr(row, name, value)
+    for row in stored.values():
+        session.delete(row)

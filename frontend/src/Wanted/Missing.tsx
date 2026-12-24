@@ -430,7 +430,8 @@ export function Missing({ kind }: { kind: 'movie' | 'episode' }) {
 }
 
 /** "Nothing missing" is only claimed when there is a good scan behind it. */
-export function Empty({ noun, filtered }: { noun: string; filtered: boolean }) {
+export function Empty(props: { noun: string; filtered: boolean; empty?: string }) {
+  const { noun, filtered, empty } = props;
   const { data: applications } = useApplications();
   const { data: health } = useHealth();
   const kind = noun === 'episodes' ? 'sonarr' : 'radarr';
@@ -458,6 +459,8 @@ export function Empty({ noun, filtered }: { noun: string; filtered: boolean }) {
     <Alert tone="info">
       {filtered
         ? 'All results are hidden by the applied filter'
+        : empty
+          ? empty
         : noun === 'collections'
           ? 'No incomplete collections'
           : `No monitored, released ${noun} are missing`}

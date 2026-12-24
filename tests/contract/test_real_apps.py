@@ -170,3 +170,24 @@ def test_a_lost_download_client_makes_the_queue_unknown(app):
         return found and all(f.acquisition == "unknown" for f in found)
 
     wait_until(all_unknown, "the outage to be noticed", 15)
+
+
+@pytest.mark.parametrize("kind", ["radarr", "sonarr"])
+def test_library_and_posters(kind, request):
+    app = request.getfixturevalue(f"real_{kind}")
+    result = scan(app)
+    theirs = app.get("movie" if kind == "radarr" else "series")
+    assert {item.upstream_id for item in result.items} == {row["id"] for row in theirs}
+    assert all(item.added_at and item.page for item in result.items)
+    item = next(item for item in result.items if item.poster)
+
+    def poster():
+        with ArrClient(app.url, app.api_key, attempts=1) as client:
+            try:
+                return client.get_image(f"api/v3/mediacover/{item.upstream_id}/poster-250.jpg")
+            except UpstreamError:
+                return None  # still being downloaded
+
+    media_type, content = wait_until(poster, "the poster")
+    assert media_type == "image/jpeg"
+    assert content.startswith(b"\xff\xd8")

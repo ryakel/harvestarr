@@ -16,9 +16,9 @@ from .core.time import utcnow
 from .database.models import (
     Application,
     Finding,
+    LibraryItem,
     MediaGroup,
     MediaRequest,
-    OwnedMovie,
     Seerr,
 )
 from .integrations.client import UpstreamError
@@ -212,10 +212,13 @@ class Outcomes:
             self._load_series(session, series)
 
     def _load_movies(self, session: Session, tmdb_ids: set[int]) -> None:
-        for owned in session.scalars(select(OwnedMovie).where(OwnedMovie.tmdb_id.in_(tmdb_ids))):
-            app = self._apps[owned.application_id]
-            self._movies[owned.tmdb_id].append(_Holding(app.name, complete=True))
         keys = {f"tmdb:{tmdb_id}": tmdb_id for tmdb_id in tmdb_ids}
+        owned = select(LibraryItem).where(
+            LibraryItem.kind == "movie", LibraryItem.owned > 0, LibraryItem.key.in_(keys)
+        )
+        for item in session.scalars(owned):
+            app = self._apps[item.application_id]
+            self._movies[keys[item.key]].append(_Holding(app.name, complete=True))
         findings = select(Finding).where(
             Finding.kind == "movie",
             Finding.resolved_at.is_(None),

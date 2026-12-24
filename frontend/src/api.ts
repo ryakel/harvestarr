@@ -244,6 +244,40 @@ export const useSummary = () =>
       get<{ movies: number; episodes: number; collections: number }>('wanted/summary'),
   });
 
+export interface LibraryItem {
+  id: number;
+  applicationId: number;
+  applicationName: string;
+  kind: 'movie' | 'series';
+  title: string;
+  year: number | null;
+  addedAt: string | null;
+  monitored: boolean;
+  total: number;
+  owned: number;
+  missing: number;
+  poster: string | null;
+  link: string | null;
+}
+
+export const useLibrary = (params: PageRequest & { kind: 'movie' | 'series' }) =>
+  useQuery({
+    queryKey: ['library', params],
+    queryFn: () =>
+      get<Page<LibraryItem>>(
+        `library?${new URLSearchParams(
+          Object.entries(params).map(([key, value]) => [key, String(value)])
+        )}`
+      ),
+    placeholderData: (previous) => previous,
+  });
+
+export const useLibraryItem = (id: number) =>
+  useQuery({
+    queryKey: ['library', 'item', id],
+    queryFn: () => get<{ item: LibraryItem; findings: Finding[] }>(`library/${id}`),
+  });
+
 export interface SeerrConnection {
   baseUrl: string;
   externalUrl: string | null;
