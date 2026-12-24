@@ -1,4 +1,8 @@
-"""Adding to a real Radarr and Sonarr, and removing from them without losing a file."""
+"""Adding to a real Radarr and Sonarr, removing without losing a file, and their import lists.
+
+These need a working download client. `test_real_apps.py` ends by taking that away, so this file has
+to come before it in the alphabet.
+"""
 
 import pytest
 
