@@ -739,4 +739,24 @@ def test_adding_and_removing(page, library, tmp_path):
     expect(dialog.get_by_text("kept its files")).to_be_visible()
     dialog.get_by_role("button", name="Close").last.click()
     expect(poster.filter(has_text="Eleven Kinds of Rain")).to_have_count(0)
-    assert [row["title"] for row in library.radarr.state.excluded] == ["Eleven Kinds of Rain"]
+
+    page.set_viewport_size({"width": 1280, "height": 900})
+    library.radarr.state.sync_level = "removeAndDelete"
+    page.goto(f"{library.url}/library/lists")
+    expect(page.get_by_text("deletes their files")).to_be_visible()
+    row = page.get_by_role("row")
+    expect(row.filter(has_text="Festival Winners")).to_contain_text("On")
+    expect(row.filter(has_text="Maybe Someday")).to_contain_text("Only Suggests")
+    expect(page.get_by_role("button", name="Turn off Family Watchlist")).to_have_count(0)  # Sonarr
+    page.screenshot(path=tmp_path / "lists.png", full_page=True)
+    page.get_by_role("button", name="Turn off Festival Winners").click()
+    expect(page.get_by_role("button", name="Turn on Festival Winners")).to_be_visible()
+    page.get_by_role("button", name="Unblock Eleven Kinds of Rain").click()
+    expect(row.filter(has_text="Eleven Kinds of Rain")).to_have_count(0)
+    expect(row.filter(has_text="The Beige Room")).to_be_visible()
+    assert len(library.radarr.state.excluded) == 1
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.reload()  # so that the menu isn't sliding away in the picture
+    expect(page.get_by_role("button", name="Turn on Festival Winners")).to_be_visible()
+    page.screenshot(path=tmp_path / "lists-phone.png")
+    assert page.evaluate("document.querySelector('.page-body').scrollWidth") <= 390

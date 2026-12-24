@@ -1,4 +1,4 @@
-"""Adding movies and series to Radarr and Sonarr, and removing them. Only on a click."""
+"""Changing what Radarr and Sonarr track, and their import lists. Only on a click."""
 
 import logging
 import threading
@@ -18,7 +18,9 @@ from .integrations.manage import (
     ManageClient,
     Monitor,
     look_up_one,
+    read_blocked,
     read_choices,
+    read_lists,
     removal_problem,
 )
 
@@ -180,6 +182,68 @@ class Librarian:
                         session.delete(stored)
             self._changed(application, action)
             return action
+
+    def switch_list(self, application_id: int, list_id: int, name: str, on: bool) -> Action | None:
+        def prepare(client: ManageClient, application: Application) -> str | Callable:
+            found = next((row for row in read_lists(client) if row.id == list_id), None)
+            if found is None or found.name != name:
+                return "That list has changed or is gone. Reload the page"
+            if found.on == on:
+                return f"It is already {'on' if on else 'off'}"
+
+            def start() -> tuple[bool, str]:
+                client.switch_list(application.kind, list_id, on)
+                return True, f"{application.name} turned the list {'on' if on else 'off'}"
+
+            return start
+
+        return self._about_lists(application_id, f"list:{list_id}", name, "list", prepare)
+
+    def unblock(self, application_id: int, exclusion_id: int, external_id: int) -> Action | None:
+        def prepare(client: ManageClient, application: Application) -> str | Callable:
+            rows = read_blocked(client, application.kind)
+            found = next((row for row in rows if row.id == exclusion_id), None)
+            if found is None or found.external_id != external_id:
+                return "It is no longer blocked. Reload the page"
+
+            def start() -> tuple[bool, str]:
+                client.unblock(application.kind, exclusion_id)
+                return True, f"Lists in {application.name} can add {found.name} again"
+
+            return start
+
+        key = f"blocked:{external_id}"
+        return self._about_lists(application_id, key, f"ID {external_id}", "unblock", prepare)
+
+    def _about_lists(
+        self,
+        application_id: int,
+        key: str,
+        title: str,
+        kind: str,
+        prepare: Callable[[ManageClient, Application], str | Callable],
+    ) -> Action | None:
+        """`prepare` looks at it as it is now, and returns what to do, or why not."""
+        with self._lock:
+            with self._sessions() as session:
+                application = session.get(Application, application_id)
+            if application is None:
+                return None
+
+            def refuse(reason: str, status: str = "refused") -> Action:
+                return record(self._sessions, application, key, title, status, reason, kind)
+
+            if reason := not_allowed(application):
+                return refuse(reason)
+            with self._client_factory(application) as client:
+                try:
+                    check_identity(client, application.kind)
+                    start = prepare(client, application)
+                except UpstreamError as error:
+                    return refuse(redact(error), "failed")
+                if isinstance(start, str):
+                    return refuse(start)
+                return send(self._sessions, application, key, title, start, kind)
 
     def _changed(self, application: Application, action: Action) -> None:
         if action.status in ("sent", "unknown"):

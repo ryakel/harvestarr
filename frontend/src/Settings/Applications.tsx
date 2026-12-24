@@ -246,8 +246,8 @@ function Editor({ application, onClose }: { application: Application | null; onC
         </label>
         <small className="muted">
           Lets you add {form.kind === 'sonarr' ? 'series' : 'movies'} to{' '}
-          {form.kind === 'sonarr' ? 'Sonarr' : 'Radarr'} from here, and remove them. Only when you
-          click, and your files are never deleted.
+          {form.kind === 'sonarr' ? 'Sonarr' : 'Radarr'} from here, remove them, and turn its lists
+          on or off. Only when you click, and your files are never deleted.
         </small>
         <label className="check">
           <input

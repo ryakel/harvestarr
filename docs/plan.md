@@ -27,11 +27,10 @@ Reading requests from Seerr is done too: see [ADR 9](adr/0009-requests.md).
 ## Phase 2: review and native actions
 
 Done: snoozing, notifications, searches in Sonarr and Radarr, with a history (`docs/adr/0005`), and interactive search
-through Prowlarr, handing the chosen release to Sonarr or Radarr (`docs/adr/0006`). Left:
+through Prowlarr, handing the chosen release to Sonarr or Radarr (`docs/adr/0006`), adding and
+removing movies and series, and turning import lists on or off (`docs/adr/0010`). Left:
 
 1. The same for Newznab and Torznab indexers directly. On hold, see `docs/adr/0008`
-2. Import lists: seeing them, turning them on or off, and unblocking an item. Adding and removing
-   movies and series is done, see `docs/adr/0010`
 
 ## Phase 3: streaming acquisition
 

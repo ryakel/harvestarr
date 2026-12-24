@@ -130,7 +130,9 @@ def test_removing(api, servers, kind, media, title, block):
     assert "kept its files" in action["message"]
     assert all(row["title"] != title for row in library(api, media))  # at once
     assert [method for method, _ in writes(server)] == ["DELETE"]
-    assert [row["title"] for row in server.state.excluded] == ([title] if block else [])
+    assert [row["title"] for row in server.state.excluded if "title" in row] == (
+        [title] if block else []
+    )
     if kind == "sonarr":  # and what it lacked is no longer missing
         page = {"filter": "all", "pageSize": 500}
         rows = lambda: api.get("/api/v1/wanted/episode", params=page).json()["records"]  # noqa: E731

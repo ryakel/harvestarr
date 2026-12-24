@@ -6,8 +6,9 @@
 click, for one item. Nothing does it automatically.
 
 - **Off by default**, and turned on per application with Allow Adding and Removing.
-- **A client of its own.** `ManageTransport` lets out two requests: a short add with exactly the
-  fields we know, and a removal that says `deleteFiles=false`. Anything else is refused, so no
+- **A client of its own.** `ManageTransport` lets out four requests: a short add with exactly the
+  fields we know, a removal that says `deleteFiles=false`, the switch of one list, and unblocking
+  one item. Anything else is refused, so no
   mistake elsewhere can delete a file or edit something that is there.
 - **Files stay.** Harvestarr has no way to delete them, not even as an option.
 - **Rechecked immediately before.** To add: that the item exists, isn't in the library, and that the
@@ -15,11 +16,16 @@ click, for one item. Nothing does it automatically.
   If any of that can't be read, nothing is sent.
 - **Refused** while the item is downloading, because the download would be left behind.
 - **Never retried, always recorded**, as in ADR 5.
-- **Lists.** Removing can put the item on the application's own exclusion list, so that an import
+- **Lists.** They can be seen under Library > Lists, turned on or off, and what is blocked can be
+  unblocked. `importlist/bulk` changes that one switch and leaves the rest of the list alone. The
+  settings of a list can hold keys, which Sonarr doesn't hide, so they are never read into our
+  models. Harvestarr warns if the application removes what is on no list any more, but can't
+  change that setting. Removing can put the item on the application's own exclusion list, so that an import
   list doesn't bring it back. Adding something by hand works even if it is on there.
 - **Searching for a new item** at once also needs Allow Searches.
 
 Sonarr fetches the episodes of a new series after it has answered, so Harvestarr scans at once and
 again half a minute later.
 
-**Next.** Import lists themselves: seeing them, turning them on or off, and unblocking an item.
+**Not built.** Creating and editing lists. Each source has its own settings and sign-in, which
+Sonarr and Radarr already have.

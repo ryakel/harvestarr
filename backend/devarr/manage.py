@@ -14,6 +14,13 @@ _CATALOGUE = {
 }
 
 
+def _list(number: int, name: str, source: str, **switches) -> dict:
+    # Sonarr shows what is in the fields, so nothing may pass them on.
+    fields = [{"name": "accessToken", "value": "list-secret"}]
+    return {"id": number, "name": name, "implementationName": source, "rootFolderPath": FOLDER,
+            "fields": fields, **switches}  # fmt: skip
+
+
 def add_manage_routes(app: FastAPI, kind: str, library: dict) -> None:
     movie = kind == "radarr"
     path, rows, id_name, prefix, block, excluded = (
@@ -30,6 +37,18 @@ def add_manage_routes(app: FastAPI, kind: str, library: dict) -> None:
     )
     app.state.excluded = []
     app.state.added = []  # the requests, as they came
+    app.state.sync_level = "disabled"
+    if movie:
+        app.state.excluded.append(
+            {"id": 1, "tmdbId": 79001, "movieTitle": "The Beige Room", "movieYear": 2020}
+        )
+        app.state.lists = [
+            _list(1, "Festival Winners", "Trakt List", enabled=True, enableAuto=True),
+            _list(2, "Maybe Someday", "TMDb List", enabled=True, enableAuto=False),
+            _list(3, "Everything Popular", "Trakt Popular List", enabled=False, enableAuto=True),
+        ]
+    else:
+        app.state.lists = [_list(1, "Family Watchlist", "Plex Watchlist", enableAutomaticAdd=True)]
 
     def catalogue() -> list[dict]:
         known = [
@@ -68,6 +87,27 @@ def add_manage_routes(app: FastAPI, kind: str, library: dict) -> None:
     def exclusions() -> list:
         return app.state.excluded
 
+    @app.delete(f"/api/v3/{excluded}/{{exclusion_id}}")
+    def unblock(exclusion_id: int) -> dict:
+        app.state.excluded = [row for row in app.state.excluded if row["id"] != exclusion_id]
+        return {}
+
+    @app.get("/api/v3/importlist")
+    def lists() -> list:
+        return app.state.lists
+
+    @app.get("/api/v3/config/importlist")
+    def list_options() -> dict:
+        return {"id": 1, "listSyncLevel": app.state.sync_level}
+
+    @app.put("/api/v3/importlist/bulk", status_code=202)
+    def change_lists(body: dict) -> list:
+        ids = body.pop("ids")
+        for row in app.state.lists:
+            if row["id"] in ids:
+                row.update(body)
+        return app.state.lists
+
     @app.post(f"/api/v3/{path}", status_code=201)
     def add(body: dict) -> dict:
         found = next((row for row in catalogue() if row[id_name] == body[id_name]), None)
@@ -101,7 +141,7 @@ def add_manage_routes(app: FastAPI, kind: str, library: dict) -> None:
         if deleteFiles:
             raise HTTPException(500, "Harvestarr must never ask for this")
         if addImportExclusion if block == "addImportExclusion" else addImportListExclusion:
-            number = len(app.state.excluded) + 1
+            number = max((row["id"] for row in app.state.excluded), default=0) + 1
             app.state.excluded.append(
                 {"id": number, id_name: found[id_name], "title": found["title"]}
             )

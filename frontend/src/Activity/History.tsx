@@ -8,7 +8,7 @@ const COLUMNS: Column<Action>[] = [
   { key: 'app', title: 'Application', render: (row) => row.applicationName },
   { key: 'title', title: 'Item', className: 'wrap', render: (row) => row.title },
   { key: 'kind', title: 'Action', render: (row) =>
-        ({ search: 'Search', grab: 'Grab', import: 'Import', add: 'Add', remove: 'Remove' })[row.kind] +
+        ({ search: 'Search', grab: 'Grab', import: 'Import', add: 'Add', remove: 'Remove', list: 'List', unblock: 'Unblock' })[row.kind] +
         (row.automatic ? ' (Automatic)' : '') },
   {
     key: 'status',

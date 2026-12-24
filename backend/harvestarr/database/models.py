@@ -277,7 +277,8 @@ class Action(Base):
     application_name: Mapped[str]
     finding_key: Mapped[str]
     title: Mapped[str]
-    kind: Mapped[str] = mapped_column(String(16))  # search | grab | import | add | remove
+    kind: Mapped[str] = mapped_column(String(16))
+    # search | grab | import | add | remove | list | unblock
     status: Mapped[str] = mapped_column(String(16))  # sending | sent | refused | failed | unknown
     release_title: Mapped[str | None]  # for a grab or an import
     message: Mapped[str | None]

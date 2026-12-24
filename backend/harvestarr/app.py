@@ -21,6 +21,7 @@ from .api import (
     general,
     legacy,
     library,
+    lists,
     notifications,
     releases,
     requests,
@@ -209,6 +210,7 @@ def create_app(settings: Settings | None = None, site=None) -> FastAPI:
     protected.include_router(sources.router)
     protected.include_router(releases.router)
     protected.include_router(library.router)
+    protected.include_router(lists.router)
     protected.include_router(requests.router)
     protected.include_router(general.router)
     protected.include_router(notifications.router)

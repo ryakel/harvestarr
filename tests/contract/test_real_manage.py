@@ -2,7 +2,7 @@
 
 import pytest
 
-from conftest import CASABLANCA, docker, wait_until
+from conftest import CASABLANCA, PORTS, docker, wait_until
 from harvestarr.integrations.arr import check_identity
 from harvestarr.integrations.client import NotFoundError, UpstreamError
 from harvestarr.integrations.manage import (
@@ -11,7 +11,10 @@ from harvestarr.integrations.manage import (
     external_id,
     look_up,
     look_up_one,
+    read_blocked,
     read_choices,
+    read_lists,
+    read_sync_level,
     removal_problem,
 )
 
@@ -19,13 +22,10 @@ PRISONER = 74805  # TVDB. The 1967 series, which ended in 1968
 
 
 @pytest.mark.parametrize(
-    ("kind", "wanted", "title", "exclusions"),
-    [
-        ("radarr", CASABLANCA, "Casablanca", "exclusions"),
-        ("sonarr", PRISONER, "The Prisoner", "importlistexclusion"),
-    ],
+    ("kind", "wanted", "title"),
+    [("radarr", CASABLANCA, "Casablanca"), ("sonarr", PRISONER, "The Prisoner")],
 )
-def test_add_and_remove(kind, wanted, title, exclusions, request):
+def test_add_and_remove(kind, wanted, title, request):
     app = request.getfixturevalue(f"real_{kind}")
     path = KINDS[kind].path
     with ManageClient(app.url, app.api_key) as client:
@@ -57,9 +57,10 @@ def test_add_and_remove(kind, wanted, title, exclusions, request):
         with pytest.raises(NotFoundError if kind == "radarr" else UpstreamError):
             removal_problem(client, kind, found.id, key)
 
-    [blocked] = app.get(exclusions)
-    assert blocked[KINDS[kind].id_name] == wanted
-    app.call("DELETE", f"{exclusions}/{blocked['id']}")
+        [blocked] = read_blocked(client, kind)
+        assert blocked.external_id == wanted and blocked.name.startswith(title)
+        client.unblock(kind, blocked.id)
+        assert read_blocked(client, kind) == []
 
 
 @pytest.mark.parametrize("kind", ["radarr", "sonarr"])
@@ -71,3 +72,31 @@ def test_what_is_downloading_is_noticed(kind, request):
     key = f"tmdb:{row['tmdbId']}" if kind == "radarr" else f"tvdb-series:{row['tvdbId']}"
     with ManageClient(app.url, app.api_key) as client:
         assert "download first" in removal_problem(client, kind, upstream_id, key)
+
+
+@pytest.mark.parametrize("kind", ["radarr", "sonarr"])
+def test_a_list_goes_off_and_on(kind, request):
+    app = request.getfixturevalue(f"real_{kind}")
+    name = "RadarrImport" if kind == "radarr" else "SonarrImport"
+    schema = next(row for row in app.get("importlist/schema") if row["implementation"] == name)
+    port = PORTS[kind]
+    values = {"baseUrl": f"http://127.0.0.1:{port}/{kind}", "apiKey": app.api_key}  # itself
+    for field in schema["fields"]:
+        if field["name"] in values:
+            field["value"] = values[field["name"]]
+    options = (
+        {"enabled": True, "enableAuto": False, "minimumAvailability": "released"}
+        if kind == "radarr"
+        else {"enableAutomaticAdd": True, "shouldMonitor": "none", "seriesType": "standard"}
+    )
+    folder = app.get("rootfolder")[0]["path"]
+    body = schema | options | {"name": "Mine", "qualityProfileId": 1, "rootFolderPath": folder}
+    created = app.call("POST", "importlist", json=body)
+    with ManageClient(app.url, app.api_key) as client:
+        assert read_sync_level(client) == "disabled"
+        for on in (False, True):
+            client.switch_list(kind, created["id"], on)
+            [found] = read_lists(client)
+            assert found.on is on and found.only_suggests is (kind == "radarr")
+    assert app.get(f"importlist/{created['id']}") == app.get("importlist")[0] == created
+    app.call("DELETE", f"importlist/{created['id']}")

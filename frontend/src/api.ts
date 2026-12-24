@@ -130,7 +130,7 @@ export interface Action {
   id: number;
   applicationName: string;
   title: string;
-  kind: 'search' | 'grab' | 'import' | 'add' | 'remove';
+  kind: 'search' | 'grab' | 'import' | 'add' | 'remove' | 'list' | 'unblock';
   automatic: boolean;
   releaseTitle: string | null;
   status: 'sending' | 'sent' | 'refused' | 'failed' | 'unknown';
@@ -319,6 +319,37 @@ export const useManaged = (kind: 'sonarr' | 'radarr') =>
   useApplications().data?.filter(
     (app) => app.kind === kind && app.enabled && app.allowManage
   ) ?? [];
+
+export interface ImportList {
+  id: number;
+  name: string;
+  source: string;
+  folder: string | null;
+  on: boolean;
+  onlySuggests: boolean;
+}
+
+/** Something that lists may not add. */
+export interface Blocked {
+  id: number;
+  externalId: number;
+  name: string;
+}
+
+export interface ApplicationLists {
+  applicationId: number;
+  applicationName: string;
+  kind: 'sonarr' | 'radarr';
+  canChange: boolean;
+  link: string;
+  error: string | null;
+  syncLevel: string;
+  lists: ImportList[];
+  blocked: Blocked[];
+}
+
+export const useLists = () =>
+  useQuery({ queryKey: ['lists'], queryFn: () => get<ApplicationLists[]>('list') });
 
 export interface SeerrConnection {
   baseUrl: string;

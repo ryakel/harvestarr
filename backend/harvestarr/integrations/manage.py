@@ -1,6 +1,7 @@
-"""The only code that can add something to Sonarr or Radarr, or remove it.
+"""The only code that can change what Sonarr or Radarr tracks: add something, remove it, turn an
+import list on or off, or unblock what lists may not add.
 
-What it can't do is delete a file, change something that is there, or handle two at a time.
+What it can't do is delete a file, change anything else, or handle two at a time.
 """
 
 import json
@@ -31,6 +32,8 @@ class Kind:
     options: frozenset[str]
     block: str  # the parameter that keeps lists from adding it again
     queue_field: str
+    list_switch: str  # the field that says whether an import list is on
+    exclusions: str  # where the things are that lists may not add
 
 
 KINDS = {
@@ -42,6 +45,8 @@ KINDS = {
         frozenset({"monitor", "searchForMovie"}),
         "addImportExclusion",
         "movie_id",
+        "enabled",
+        "exclusions",
     ),
     "sonarr": Kind(
         "series",
@@ -51,6 +56,8 @@ KINDS = {
         frozenset({"monitor", "searchForMissingEpisodes"}),
         "addImportListExclusion",
         "series_id",
+        "enableAutomaticAdd",
+        "importlistexclusion",
     ),
 }
 
@@ -89,9 +96,39 @@ def _is_remove(request: httpx2.Request) -> bool:
     )
 
 
+def _is_switch(request: httpx2.Request) -> bool:
+    """One import list on or off, and nothing else about it."""
+    if request.method != "PUT" or request.url.query:
+        return False
+    if not request.url.path.endswith("/api/v3/importlist/bulk"):
+        return False
+    try:
+        body = json.loads(request.content)
+    except ValueError:
+        return False
+    return any(
+        isinstance(body, dict)
+        and set(body) == {"ids", kind.list_switch}
+        and type(body[kind.list_switch]) is bool
+        and isinstance(body["ids"], list)
+        and len(body["ids"]) == 1
+        and type(body["ids"][0]) is int
+        for kind in KINDS.values()
+    )
+
+
+def _is_unblock(request: httpx2.Request) -> bool:
+    if request.method != "DELETE" or request.content or request.url.query:
+        return False
+    return any(
+        re.search(rf"/api/v3/{kind.exclusions}/[1-9][0-9]*$", request.url.path)
+        for kind in KINDS.values()
+    )
+
+
 class ManageTransport(ReadOnlyTransport):
     def handle_request(self, request: httpx2.Request) -> httpx2.Response:
-        if _is_add(request) or _is_remove(request):
+        if any(check(request) for check in (_is_add, _is_remove, _is_switch, _is_unblock)):
             return self._inner.handle_request(request)
         return super().handle_request(request)
 
@@ -116,6 +153,54 @@ class Profile(ArrModel):
 class RootFolder(ArrModel):
     path: str
     accessible: bool = True
+
+
+class ImportList(ArrModel):
+    """Without its `fields`: they can hold keys, and Sonarr doesn't hide them."""
+
+    id: int
+    name: str
+    implementation_name: str = ""
+    root_folder_path: str | None = None
+    enabled: bool | None = None  # only Radarr has this,
+    enable_auto: bool | None = None  # and this: whether it adds, or only suggests
+    enable_automatic_add: bool | None = None  # only Sonarr has this
+
+    @property
+    def on(self) -> bool:
+        state = self.enable_automatic_add if self.enabled is None else self.enabled
+        if state is None:
+            raise UpstreamError(f"It is not clear whether the list {self.name} is on")
+        return state
+
+    @property
+    def only_suggests(self) -> bool:
+        return self.enable_auto is False
+
+
+class Blocked(ArrModel):
+    """Something that lists may not add."""
+
+    id: int
+    tmdb_id: int = 0
+    tvdb_id: int = 0
+    movie_title: str | None = None
+    movie_year: int = 0
+    title: str | None = None
+
+    @property
+    def name(self) -> str:
+        title = self.movie_title or self.title or f"ID {self.external_id}"
+        return f"{title} ({self.movie_year})" if self.movie_year else title
+
+    @property
+    def external_id(self) -> int:
+        return self.tmdb_id or self.tvdb_id
+
+
+class ListOptions(ArrModel):
+    # What happens to things that are on no list any more.
+    list_sync_level: str = "disabled"
 
 
 class ManageClient(ArrClient):
@@ -159,6 +244,26 @@ class ManageClient(ArrClient):
         params = {"deleteFiles": "false", KINDS[kind].block: "true" if block else "false"}
         path = f"api/v3/{KINDS[kind].path}/{upstream_id}"
         send_once(self._http, "DELETE", path, params=params)
+
+    def switch_list(self, kind: str, list_id: int, on: bool) -> None:
+        body = {"ids": [list_id], KINDS[kind].list_switch: on}
+        send_once(self._http, "PUT", "api/v3/importlist/bulk", json=body)
+
+    def unblock(self, kind: str, exclusion_id: int) -> None:
+        send_once(self._http, "DELETE", f"api/v3/{KINDS[kind].exclusions}/{exclusion_id}")
+
+
+def read_lists(client: ArrClient) -> list[ImportList]:
+    return parse_list(ImportList, client.get_list("api/v3/importlist"), "import list")
+
+
+def read_blocked(client: ArrClient, kind: str) -> list[Blocked]:
+    return parse_list(Blocked, client.get_list(f"api/v3/{KINDS[kind].exclusions}"), "exclusion")
+
+
+def read_sync_level(client: ArrClient) -> str:
+    [options] = parse_list(ListOptions, [client.get("api/v3/config/importlist")], "list options")
+    return options.list_sync_level
 
 
 def look_up(client: ArrClient, kind: str, term: str) -> list[Found]:

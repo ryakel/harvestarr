@@ -58,6 +58,8 @@ export function actionStatus({ kind, status, grabbed }: Action): { text: string;
           import: 'Imported',
           add: 'Added',
           remove: 'Removed',
+          list: 'Changed',
+          unblock: 'Unblocked',
         }[kind],
         tone: 'success',
       };
@@ -69,6 +71,8 @@ export function actionStatus({ kind, status, grabbed }: Action): { text: string;
           import: 'Not Imported',
           add: 'Not Added',
           remove: 'Not Removed',
+          list: 'Not Changed',
+          unblock: 'Not Unblocked',
         }[kind],
         tone: 'warning',
       };
