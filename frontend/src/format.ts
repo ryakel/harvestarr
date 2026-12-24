@@ -1,4 +1,4 @@
-import type { Action, Download, Finding } from './api';
+import type { Action, Download, Finding, MediaRequest } from './api';
 
 export const formatDate = (iso: string | Date | null) =>
   iso
@@ -131,6 +131,33 @@ export function statusOf(finding: Finding): { text: string; tone: Tone } {
   return finding.acquisition === 'unknown'
     ? { text: 'Queue Unknown', tone: 'warning' }
     : { text: 'Missing', tone: 'warning' };
+}
+
+export function requestStatus(request: MediaRequest): { text: string; tone: Tone } {
+  if (request.finding) {
+    return statusOf(request.finding);
+  }
+  switch (request.state) {
+    case 'pending':
+      return { text: 'Awaiting Approval', tone: 'info' };
+    case 'failed':
+      return { text: 'Failed in Seerr', tone: 'danger' };
+    case 'missing':
+      return {
+        text: request.missing ? `${request.missing} Missing` : 'Missing',
+        tone: 'warning',
+      };
+    case 'upcoming':
+      return { text: 'Not Out Yet', tone: 'info' };
+    case 'untracked':
+      return { text: request.kind === 'movie' ? 'Not in Radarr' : 'Not in Sonarr', tone: 'danger' };
+    case 'unclear':
+      return { text: 'Unclear', tone: 'warning' };
+    case 'unknown':
+      return { text: 'Not Checked', tone: 'default' };
+    case 'arrived':
+      return { text: 'Arrived', tone: 'success' };
+  }
 }
 
 /** What the user could do next. */

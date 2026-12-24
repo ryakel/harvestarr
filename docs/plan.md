@@ -21,6 +21,8 @@ Every Phase 1 acceptance criterion has a test:
 Library and poster views. The Calendar is done: it shows what the last scan
 found missing or upcoming, so it asks Sonarr and Radarr for nothing more, and leaves out what has arrived.
 
+Reading requests from Seerr is done too: see [ADR 9](adr/0009-requests.md).
+
 ## Phase 2: review and native actions
 
 Done: snoozing, notifications, searches in Sonarr and Radarr, with a history (`docs/adr/0005`), and interactive search
@@ -38,5 +40,4 @@ but only on a click.
 ## Later
 
 Phase 4 interoperability (`docs/adr/0004`), Phase 5 Silo, AI matching and MCP, Phase 6
-production readiness, Phase 7 migration. Showing who requested a missing item, and requests that
-never arrived, by reading Seerr (Overseerr's successor). Reading Stream Harvestarr's `config.yml` is done.
+production readiness, Phase 7 migration. Reading Stream Harvestarr's `config.yml` is done.

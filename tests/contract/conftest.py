@@ -1,4 +1,4 @@
-"""Disposable, real Sonarr, Radarr and Prowlarr containers.
+"""Disposable, real Sonarr, Radarr, Prowlarr and Seerr containers.
 
 Nothing is mounted from the host except the two stubs and an empty staging folder, and every
 container and network is removed afterwards. Titles are well-known public ones; their metadata comes
@@ -11,6 +11,7 @@ import subprocess
 import time
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx2
 import pytest
@@ -19,10 +20,12 @@ IMAGES = {
     "sonarr": os.environ.get("SONARR_IMAGE", "linuxserver/sonarr:4.0.20"),
     "radarr": os.environ.get("RADARR_IMAGE", "linuxserver/radarr:7.0.3"),
     "prowlarr": os.environ.get("PROWLARR_IMAGE", "linuxserver/prowlarr:3.2.1"),
+    "seerr": os.environ.get("SEERR_IMAGE", "seerr/seerr:latest"),
 }
 PORTS = {"sonarr": 8989, "radarr": 7878}
 STUB = Path(__file__).with_name("sab_stub.py")
 INDEXER_STUB = Path(__file__).with_name("newznab_stub.py")
+SEERR_SEED = Path(__file__).with_name("seerr_seed.js")
 
 FIREFLY = 78874  # TVDB. Ended in 2002, so it does not change
 BACK_TO_THE_FUTURE = (105, 165, 196)  # TMDB. A finished trilogy
@@ -246,6 +249,21 @@ def real_prowlarr(docker_run):
             "Night.of.the.Living.Dead.1990.1080p.BluRay.x264-TEST",
         ),
     )  # fmt: skip
+
+
+@pytest.fixture(scope="session")
+def real_seerr(docker_run):
+    """Seerr with a few people and requests. `url` and `api_key` reach it."""
+    run, network = docker_run
+    name = f"hv-{run}-seerr"
+    docker(
+        "run", "-d", "--name", name, "--network", network, "-p", "127.0.0.1::5055", IMAGES["seerr"]
+    )
+    url = f"http://{docker('port', name, '5055').splitlines()[0]}"
+    wait_until(lambda: httpx2.get(f"{url}/api/v1/status").status_code == 200, "seerr to start")
+    docker("exec", name, "node", "-e", SEERR_SEED.read_text())
+    key = "JSON.parse(require('fs').readFileSync('/app/config/settings.json')).main.apiKey"
+    return SimpleNamespace(url=url, api_key=docker("exec", name, "node", "-p", key))
 
 
 @pytest.fixture(scope="session")

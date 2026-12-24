@@ -60,10 +60,11 @@ After changing `database/models.py`, add a migration with the next number as `re
 | `backend/harvestarr/actions.py` | Searches and grabs: recheck, record, send once |
 | `backend/harvestarr/releases.py` | Interactive search across sources |
 | `backend/harvestarr/streaming/` | Matching, yt-dlp, and the download worker |
+| `backend/harvestarr/requests.py` | Reads Seerr's requests, and works out what became of them |
 | `backend/harvestarr/notifications.py` | Messages to the user, sent from one background thread |
 | `backend/harvestarr/scheduler/` | One background thread |
 | `backend/harvestarr/api/` | HTTP routes. `wanted.py` defines what each filter means |
-| `backend/devarr/` | Synthetic Sonarr, Radarr and Prowlarr, with fault injection. Not shipped |
+| `backend/devarr/` | Synthetic Sonarr, Radarr, Prowlarr and Seerr, with fault injection. Not shipped |
 | `frontend/src/` | React interface |
 
 ## Upstream traps
@@ -77,5 +78,7 @@ Learned from the Sonarr and Radarr source and from running them. Details in `doc
 - The queue drops items whose download client is unreachable, with a 200. Health takes over
   five minutes to say so; the log says so at once. `read_queue` checks both.
 - Past the last page, the queue repeats an earlier page.
+- Overseerr and Jellyseerr answer 400 to a parameter they don't know, and all three a wrong key with 403.
+- Seerr's `displayName` can be an email address. Its key can change anything, so only use `SeerrClient`.
 - Null fields are omitted, and an undated episode has no `airDateUtc` at all.
 - Sonarr's `wanted/missing?monitored=false` means "something is unmonitored", not "all".

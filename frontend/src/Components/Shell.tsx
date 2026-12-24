@@ -19,7 +19,9 @@ import {
   useDownloads,
   useHealth,
   useRefreshAfterScans,
+  useSeerr,
   useSummary,
+  useWaitingRequests,
 } from '../api';
 
 interface Item {
@@ -40,6 +42,8 @@ interface Section {
 function useSections(): Section[] {
   const { data: summary } = useSummary();
   const { data: health } = useHealth();
+  const { data: seerr } = useSeerr();
+  const { data: requests } = useWaitingRequests();
   const active = useDownloads().data?.filter(isActive).length;
   return [
     {
@@ -51,6 +55,9 @@ function useSections(): Section[] {
         { title: 'Missing Movies', to: '/wanted/movies', badge: summary?.movies },
         { title: 'Missing Episodes', to: '/wanted/episodes', badge: summary?.episodes },
         { title: 'Incomplete Collections', to: '/wanted/collections', badge: summary?.collections },
+        ...(seerr
+          ? [{ title: 'Requests', to: '/wanted/requests', badge: requests?.waiting }]
+          : []),
       ],
     },
     { title: 'Calendar', icon: faCalendarDays, prefix: '/calendar', children: [] },

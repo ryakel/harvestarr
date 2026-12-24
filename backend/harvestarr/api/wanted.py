@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
@@ -18,6 +19,7 @@ from ..database.models import (
     Stream,
     UtcDateTime,
 )
+from ..requests import requesters
 from .deps import ApiModel, Db
 
 router = APIRouter(tags=["wanted"])
@@ -58,6 +60,7 @@ class FindingOut(ApiModel):
     can_stream: bool
     downloading: bool  # by Harvestarr itself
     link: str | None  # to its page in the application
+    requested_by: list[str]  # in Seerr
 
 
 class Page[T](ApiModel):
@@ -177,7 +180,7 @@ def _open(*kinds: str) -> Select:
     )
 
 
-def _finding_out(row) -> FindingOut:
+def _finding_out(row, asked: Callable[[Finding], list[str]]) -> FindingOut:
     finding, name, kind, address, hidden_until, allow_search, allow_stream, downloading = row
     free = blocked(finding) is None and not downloading
     values = {column.name: getattr(finding, column.name) for column in Finding.__table__.columns}
@@ -191,7 +194,17 @@ def _finding_out(row) -> FindingOut:
         can_stream=bool(allow_stream) and free,
         downloading=bool(downloading),
         link=f"{address}/{finding.page}" if finding.page else None,
+        requested_by=asked(finding),
     )
+
+
+def _findings_out(db: Session, statement: Select) -> list[FindingOut]:
+    asked = requesters(db)
+    return [_finding_out(row, asked) for row in db.execute(statement)]
+
+
+def findings_out(db: Session, condition) -> list[FindingOut]:
+    return _findings_out(db, _open().where(condition))
 
 
 def _escape_like(text: str) -> str:
@@ -232,14 +245,14 @@ def _page(
         *rest,
         Finding.id,
     ]
-    rows = db.execute(statement.order_by(*order).offset((page - 1) * page_size).limit(page_size))
+    statement = statement.order_by(*order).offset((page - 1) * page_size).limit(page_size)
     return Page(
         page=page,
         page_size=page_size,
         sort_key=sort_key,
         sort_direction=sort_direction,
         total_records=total,
-        records=[_finding_out(row) for row in rows],
+        records=_findings_out(db, statement),
     )
 
 
@@ -293,14 +306,14 @@ def calendar(
     """
     if not timedelta() < end - start <= LONGEST_CALENDAR:
         raise HTTPException(400, f"Ask for 1 to {LONGEST_CALENDAR.days} days")
-    rows = db.execute(
+    return _findings_out(
+        db,
         _open()
         .where(FILTERS[filter], Finding.release_date >= start, Finding.release_date < end)
         .order_by(
             Finding.release_date, Finding.sort_title, Finding.season, Finding.episode, Finding.id
-        )
+        ),
     )
-    return [_finding_out(row) for row in rows]
 
 
 _incomplete = and_(
@@ -326,8 +339,7 @@ def wanted_collections(
         .order_by(MediaGroup.sort_title, MediaGroup.id)
     ).all()
     missing: dict[tuple[int, str], list[FindingOut]] = {}
-    for row in db.execute(_open("movie").order_by(Finding.year, Finding.sort_title)):
-        finding = _finding_out(row)
+    for finding in _findings_out(db, _open("movie").order_by(Finding.year, Finding.sort_title)):
         missing.setdefault((finding.application_id, finding.group_key), []).append(finding)
     return [
         CollectionOut(

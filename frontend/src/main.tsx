@@ -23,6 +23,7 @@ import { General, UiSettings } from './Settings/General';
 import { Events, Status, Tasks } from './System/System';
 import { Collections } from './Wanted/Collections';
 import { Missing } from './Wanted/Missing';
+import { Requests } from './Wanted/Requests';
 
 config.autoAddCss = false;
 applyTheme(storedTheme());
@@ -58,6 +59,7 @@ function App() {
         <Route path="/wanted/movies" element={<Missing key="movie" kind="movie" />} />
         <Route path="/wanted/episodes" element={<Missing key="episode" kind="episode" />} />
         <Route path="/wanted/collections" element={<Collections />} />
+        <Route path="/wanted/requests" element={<Requests />} />
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/activity/queue" element={<Queue />} />
         <Route path="/activity/history" element={<History />} />

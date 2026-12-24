@@ -227,4 +227,9 @@ def discover_radarr(client: ArrClient, cancelled: Callable[[], bool]) -> Discove
         for movie in movies
         if not movie.owned
     )
-    return DiscoveryResult(findings, groups, library_size=len(movies))
+    return DiscoveryResult(
+        findings,
+        groups,
+        library_size=len(movies),
+        owned_movies=frozenset(tmdb_id for tmdb_id, movie in library.items() if movie.owned),
+    )

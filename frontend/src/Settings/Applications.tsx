@@ -5,6 +5,7 @@ import { type FormEvent, useState } from 'react';
 import { type Application, type ApplicationInput, request, useApplications, useStatus } from '../api';
 import { Alert, Label, Loading, Modal, PageContent } from '../Components/ui';
 import { formatRelative } from '../format';
+import { SeerrSettings } from './SeerrSettings';
 
 const EXAMPLE = { sonarr: 'http://sonarr:8989', radarr: 'http://radarr:7878' };
 
@@ -55,6 +56,7 @@ export function Applications() {
           </button>
         )}
       </div>
+      <SeerrSettings locked={locked} />
       {editing && (
         <Editor application={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />
       )}

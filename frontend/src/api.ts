@@ -40,6 +40,7 @@ export interface Finding {
   canStream: boolean;
   downloading: boolean;
   link: string | null;
+  requestedBy: string[];
 }
 
 export interface Page<T> {
@@ -243,6 +244,65 @@ export const useSummary = () =>
       get<{ movies: number; episodes: number; collections: number }>('wanted/summary'),
   });
 
+export interface SeerrConnection {
+  baseUrl: string;
+  externalUrl: string | null;
+  version: string | null;
+  lastSuccessAt: string | null;
+  lastError: string | null;
+}
+
+/** Null when it is not connected. */
+export const useSeerr = () =>
+  useQuery({
+    queryKey: ['seerr'],
+    queryFn: () => get<SeerrConnection | null>('seerr'),
+    refetchInterval: ({ state: { data } }) =>
+      data ? (data.lastSuccessAt || data.lastError ? 10_000 : 1000) : false,
+  });
+
+export interface MediaRequest {
+  id: number;
+  kind: 'movie' | 'tv';
+  title: string | null;
+  year: number | null;
+  tmdbId: number;
+  seasons: number[];
+  is4K: boolean;
+  requestedBy: string;
+  requestedAt: string;
+  state:
+    | 'pending'
+    | 'failed'
+    | 'missing'
+    | 'upcoming'
+    | 'untracked'
+    | 'unclear'
+    | 'unknown'
+    | 'arrived';
+  explanation: string;
+  missing: number;
+  finding: Finding | null;
+  link: string;
+}
+
+export const useRequests = (filter: string, page: number, pageSize: number) =>
+  useQuery({
+    queryKey: ['wanted', 'request', filter, page],
+    queryFn: () =>
+      get<Page<MediaRequest>>(`request?filter=${filter}&page=${page}&pageSize=${pageSize}`),
+    placeholderData: (previous) => previous,
+    // Titles come in after the requests themselves.
+    refetchInterval: ({ state: { data } }) =>
+      data?.records.some((row) => row.title === null) ? 10_000 : false,
+  });
+
+export const useWaitingRequests = () =>
+  useQuery({
+    queryKey: ['wanted', 'request', 'summary'],
+    queryFn: () => get<{ waiting: number }>('request/summary'),
+  });
+
 export const useApplications = () =>
   useQuery({ queryKey: ['applications'], queryFn: () => get<Application[]>('application') });
 
@@ -267,21 +327,24 @@ export function useRefreshAfterScans() {
   const client = useQueryClient();
   const { data } = useTasks();
   const { data: downloads } = useDownloads();
+  const { data: seerr } = useSeerr();
   // Downloads count too, because an item shows whether it is being downloaded.
   const stamp =
     data &&
     downloads &&
+    seerr !== undefined &&
     [
+      seerr?.lastSuccessAt,
       ...data.map((task) => `${task.applicationId}:${task.lastExecution}`),
       ...downloads.map((download) => `${download.id}:${isActive(download)}`),
     ].join();
   const previous = useRef(stamp);
   useEffect(() => {
     // The first time too: a scan may have finished while the rest of the page was loading.
-    if (stamp !== undefined && stamp !== previous.current) {
+    if (stamp && stamp !== previous.current) {
       const affected = {
         predicate: ({ queryKey: [key] }: Query) =>
-          !['tasks', 'downloads', 'releases'].includes(String(key)),
+          !['tasks', 'downloads', 'releases', 'seerr'].includes(String(key)),
       };
       // A first load that is still under way would otherwise carry on, and bring the old state.
       void client.cancelQueries(affected).then(() => client.invalidateQueries(affected));
