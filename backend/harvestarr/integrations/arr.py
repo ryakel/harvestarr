@@ -1,5 +1,6 @@
 """Parts of the v3 API that Sonarr and Radarr share."""
 
+import hashlib
 from datetime import datetime, timedelta
 from typing import Annotated, Any
 from urllib.parse import quote
@@ -43,6 +44,19 @@ def parse_list[M: ArrModel](model: type[M], rows: list[dict], what: str) -> list
         first = error.errors()[0]
         where = ".".join(str(part) for part in first["loc"])
         raise UpstreamError(f"Unexpected {what} data at {where}: {first['msg']}") from error
+
+
+class Image(ArrModel):
+    cover_type: str = ""
+    url: str | None = None
+
+
+def poster_version(images: list[Image]) -> str | None:
+    """Something that changes when the poster does. The address has it, but also the URL base."""
+    for image in images:
+        if image.cover_type == "poster" and image.url:
+            return hashlib.sha256(image.url.encode()).hexdigest()[:12]
+    return None
 
 
 class StatusMessage(ArrModel):

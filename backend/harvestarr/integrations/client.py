@@ -19,6 +19,8 @@ from ..core.redaction import redact
 RETRY_STATUSES = {429, 502, 503, 504}
 PAGE_SIZE = 250
 MAX_PAGES = 1000
+IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}  # not SVG, which can hold scripts
+MAX_IMAGE = 2_000_000
 
 
 class UpstreamError(Exception):
@@ -113,6 +115,26 @@ class ArrClient:
         if not isinstance(body, list):
             raise UpstreamError(f"{path} returned {type(body).__name__} instead of a list")
         return body
+
+    def get_image(self, path: str, /) -> tuple[str, bytes]:
+        """An image and its type."""
+        try:
+            with self._http.stream("GET", path) as response:
+                if response.status_code == 404:
+                    raise NotFoundError(f"{path} returned HTTP 404")
+                if response.status_code != 200:
+                    raise UpstreamError(f"{path} returned HTTP {response.status_code}")
+                kind = response.headers.get("content-type", "").partition(";")[0].strip().lower()
+                if kind not in IMAGE_TYPES:
+                    raise UpstreamError(f"{path} is not an image")
+                content = b""
+                for chunk in response.iter_bytes():
+                    content += chunk
+                    if len(content) > MAX_IMAGE:
+                        raise UpstreamError(f"{path} is too large")
+        except httpx2.HTTPError as error:
+            raise UpstreamError(f"Could not connect: {type(error).__name__}") from error
+        return kind, content
 
     def get_paged(self, path: str, /, **params: Any) -> list[dict]:
         """Read every page and prove that nothing was missed.

@@ -18,7 +18,8 @@ Every Phase 1 acceptance criterion has a test:
 
 ## Next
 
-Library and poster views. The Calendar is done: it shows what the last scan
+The Library is done: every movie and series as of the last scan, as posters or a table. Browsers get
+posters through Harvestarr, so they need neither the address nor the key of Sonarr or Radarr. The Calendar is done: it shows what the last scan
 found missing or upcoming, so it asks Sonarr and Radarr for nothing more, and leaves out what has arrived.
 
 Reading requests from Seerr is done too: see [ADR 9](adr/0009-requests.md).

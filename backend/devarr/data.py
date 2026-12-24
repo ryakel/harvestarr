@@ -11,6 +11,12 @@ def _iso(days: float) -> str:
     return (datetime.now(UTC) + timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _images(number: int, blank: bool) -> list:
+    """What the applications say about a poster. Some items have none."""
+    url = f"/MediaCover/{number}/poster.jpg?lastWrite=1"
+    return [] if blank else [{"coverType": "poster", "url": url}]
+
+
 # (title, year, status, state) where state is:
 #   have | missing (tracked, no file) | absent (not in Radarr) | excluded
 _COLLECTIONS = [
@@ -131,6 +137,8 @@ def radarr_library() -> dict:
             "isAvailable": status == "released",
             "hasFile": state == "have",
             "movieFileId": tmdb_id if state == "have" else 0,
+            "added": _iso(-len(movies) * 9 - 3),
+            "images": _images(len(movies) + 1, blank=title == "Saltmarsh"),
         }
         if status == "released":
             movie["inCinemas"] = f"{year}-03-14T00:00:00Z"
@@ -300,6 +308,9 @@ def sonarr_library() -> dict:
                 "monitored": monitored,
                 "status": status,
                 "seriesType": kind,
+                "year": (datetime.now(UTC) - timedelta(days=max(seasons.values())[1])).year,
+                "added": _iso(-number * 20),
+                "images": _images(number, blank=title == "Kettle & Crumb"),
                 "runtime": runtime,
                 "statistics": {"totalEpisodeCount": len(rows)},
             }

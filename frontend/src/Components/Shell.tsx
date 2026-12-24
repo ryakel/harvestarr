@@ -5,6 +5,7 @@ import {
   faCalendarDays,
   faClock,
   faExclamationTriangle,
+  faFilm,
   faGears,
   faLaptop,
   faRightFromBracket,
@@ -58,6 +59,15 @@ function useSections(): Section[] {
         ...(seerr
           ? [{ title: 'Requests', to: '/wanted/requests', badge: requests?.waiting }]
           : []),
+      ],
+    },
+    {
+      title: 'Library',
+      icon: faFilm,
+      prefix: '/library',
+      children: [
+        { title: 'Movies', to: '/library/movies' },
+        { title: 'Series', to: '/library/series' },
       ],
     },
     { title: 'Calendar', icon: faCalendarDays, prefix: '/calendar', children: [] },

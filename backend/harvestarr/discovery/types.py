@@ -60,10 +60,29 @@ class GroupDraft:
 
 
 @dataclass(frozen=True)
+class ItemDraft:
+    """A movie or series in the library, whether or not anything is missing."""
+
+    key: str
+    kind: Literal["movie", "series"]
+    upstream_id: int
+    title: str
+    sort_title: str
+    monitored: bool
+    total: int
+    owned: int
+    missing: int
+    year: int | None = None
+    added_at: datetime | None = None
+    page: str | None = None
+    poster: str | None = None
+
+
+@dataclass(frozen=True)
 class DiscoveryResult:
     """The outcome of one *complete* read of an application's library."""
 
     findings: list[FindingDraft] = field(default_factory=list)
     groups: list[GroupDraft] = field(default_factory=list)
     library_size: int = 0
-    owned_movies: frozenset[int] = frozenset()  # TMDB ids of those with a file
+    items: list[ItemDraft] = field(default_factory=list)  # all of it

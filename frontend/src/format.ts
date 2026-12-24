@@ -1,4 +1,4 @@
-import type { Action, Download, Finding, MediaRequest } from './api';
+import type { Action, Download, Finding, LibraryItem, MediaRequest } from './api';
 
 export const formatDate = (iso: string | Date | null) =>
   iso
@@ -131,6 +131,24 @@ export function statusOf(finding: Finding): { text: string; tone: Tone } {
   return finding.acquisition === 'unknown'
     ? { text: 'Queue Unknown', tone: 'warning' }
     : { text: 'Missing', tone: 'warning' };
+}
+
+export function libraryStatus(item: LibraryItem): { text: string; tone: Tone } {
+  if (item.missing) {
+    return {
+      text: item.kind === 'movie' ? 'Missing' : `${item.missing} Missing`,
+      tone: item.monitored ? 'warning' : 'default',
+    };
+  }
+  if (item.kind === 'movie') {
+    return item.owned
+      ? { text: 'Downloaded', tone: 'success' }
+      : { text: 'Not Available Yet', tone: 'info' };
+  }
+  if (!item.owned) {
+    return { text: 'Not Aired Yet', tone: 'info' };
+  }
+  return { text: item.owned < item.total ? 'Up to Date' : 'Complete', tone: 'success' };
 }
 
 export function requestStatus(request: MediaRequest): { text: string; tone: Tone } {

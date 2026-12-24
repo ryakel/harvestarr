@@ -328,15 +328,28 @@ class Notification(Base):
     last_error: Mapped[str | None]
 
 
-class OwnedMovie(Base):
-    """A movie with a file, by TMDB id. Without it, "arrived" and "not in Radarr" look alike."""
+class LibraryItem(Base):
+    """A movie or series that Radarr or Sonarr tracks, as of the last good scan."""
 
-    __tablename__ = "owned_movies"
+    __tablename__ = "library_items"
+    __table_args__ = (UniqueConstraint("application_id", "key"),)
 
-    application_id: Mapped[int] = mapped_column(
-        ForeignKey("applications.id", ondelete="CASCADE"), primary_key=True
-    )
-    tmdb_id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"))
+    key: Mapped[str]
+    kind: Mapped[str] = mapped_column(String(16))  # movie | series
+    upstream_id: Mapped[int]
+    title: Mapped[str]
+    sort_title: Mapped[str]
+    year: Mapped[int | None]
+    added_at: Mapped[datetime | None]
+    monitored: Mapped[bool]
+    # Episodes outside season 0, or 1 for a movie.
+    total: Mapped[int]
+    owned: Mapped[int]
+    missing: Mapped[int]  # released, without a file
+    page: Mapped[str | None]
+    poster: Mapped[str | None]  # changes when the poster does; empty if there is none
 
 
 class Seerr(Base):

@@ -22,10 +22,11 @@ from datetime import UTC, datetime
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from .data import radarr_library, sonarr_library
 from .imports import add_import_routes
+from .posters import draw
 from .releases import add_prowlarr, add_release_routes
 from .seerr import add_seerr, seerr_library
 
@@ -102,6 +103,12 @@ def create(kind: str, api_key: str = "demo", root: str = "/staging") -> FastAPI:
     def status() -> dict:
         version = "7.1.2.11103" if kind == "radarr" else "4.0.20.3014"
         return {"appName": kind.capitalize(), "version": version, "urlBase": ""}
+
+    @app.get("/api/v3/mediacover/{item_id}/{name}")
+    def poster(item_id: int, name: str) -> Response:
+        if name != "poster-250.jpg":
+            raise HTTPException(404)
+        return Response(draw(item_id), media_type="image/png")
 
     @app.get("/api/v3/health")
     def health() -> list:

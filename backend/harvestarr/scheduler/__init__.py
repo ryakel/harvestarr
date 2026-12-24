@@ -81,6 +81,8 @@ class Scheduler:
         )
         if last is None:
             return None
+        if last.status == "success" and application.library_size is None:
+            return None  # an update needs what older scans did not store
         failed = last.status in ("failed", "interrupted")
         return last.started_at + (
             min(self.interval, RETRY_AFTER_FAILURE) if failed else self.interval

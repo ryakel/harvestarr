@@ -74,6 +74,7 @@ Learned from the Sonarr and Radarr source and from running them. Details in `doc
 - Sonarr's `ManualImport` command checks nothing and replaces existing files. Ask
   `GET manualimport` first.
 - Radarr's `isAvailable` doesn't mean released. Use `status`.
+- Posters are at `api/v3/mediacover/{id}/poster-250.jpg`, with the key. `images[].url` has the URL base in it.
 - Radarr's `missingMovies` counts movies not in the library, not movies without files.
 - The queue drops items whose download client is unreachable, with a 200. Health takes over
   five minutes to say so; the log says so at once. `read_queue` checks both.

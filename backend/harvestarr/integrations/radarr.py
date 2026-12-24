@@ -3,8 +3,25 @@
 from collections.abc import Callable
 from datetime import datetime
 
-from ..discovery.types import Availability, DiscoveryResult, Evidence, FindingDraft, GroupDraft
-from .arr import ArrModel, QueueView, UtcDate, page_of, parse_list, read_queue, released_evidence
+from ..discovery.types import (
+    Availability,
+    DiscoveryResult,
+    Evidence,
+    FindingDraft,
+    GroupDraft,
+    ItemDraft,
+)
+from .arr import (
+    ArrModel,
+    Image,
+    QueueView,
+    UtcDate,
+    page_of,
+    parse_list,
+    poster_version,
+    read_queue,
+    released_evidence,
+)
 from .client import ArrClient, UpstreamError
 
 
@@ -31,6 +48,12 @@ class Movie(ArrModel):
     digital_release: UtcDate | None = None
     physical_release: UtcDate | None = None
     collection: CollectionRef | None = None
+    added: UtcDate | None = None
+    images: list[Image] = []
+
+    @property
+    def key(self) -> str:
+        return f"tmdb:{self.tmdb_id}" if self.tmdb_id > 0 else f"radarr:{self.id}"
 
     @property
     def owned(self) -> bool:
@@ -117,7 +140,7 @@ def _library_finding(
     if group:
         evidence.append(group[2])
     return FindingDraft(
-        key=f"tmdb:{movie.tmdb_id}" if "tmdb" in ids else f"radarr:{movie.id}",
+        key=movie.key,
         kind="movie",
         title=movie.title,
         sort_title=_sort(movie.title, movie.sort_title),
@@ -172,6 +195,24 @@ def _untracked_finding(
         external_ids=ids,
         group_key=group[0],
         group_title=group[1],
+    )
+
+
+def _item(movie: Movie) -> ItemDraft:
+    return ItemDraft(
+        key=movie.key,
+        kind="movie",
+        upstream_id=movie.id,
+        title=movie.title,
+        sort_title=_sort(movie.title, movie.sort_title),
+        year=movie.year or None,
+        added_at=movie.added,
+        monitored=movie.monitored,
+        total=1,
+        owned=int(movie.owned),
+        missing=int(not movie.owned and _availability(movie)[0] == "available"),
+        page=page_of("movie", movie.title_slug),
+        poster=poster_version(movie.images),
     )
 
 
@@ -231,5 +272,5 @@ def discover_radarr(client: ArrClient, cancelled: Callable[[], bool]) -> Discove
         findings,
         groups,
         library_size=len(movies),
-        owned_movies=frozenset(tmdb_id for tmdb_id, movie in library.items() if movie.owned),
+        items=[_item(movie) for movie in movies],
     )

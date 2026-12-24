@@ -10,6 +10,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { ApiError, urlBase, useSession } from './api';
 import { Alert, Loading } from './Components/ui';
 import { Shell } from './Components/Shell';
+import { Library } from './Library/Library';
 import { Login } from './Login';
 import { History } from './Activity/History';
 import { Queue } from './Activity/Queue';
@@ -60,6 +61,8 @@ function App() {
         <Route path="/wanted/episodes" element={<Missing key="episode" kind="episode" />} />
         <Route path="/wanted/collections" element={<Collections />} />
         <Route path="/wanted/requests" element={<Requests />} />
+        <Route path="/library/movies" element={<Library key="movie" kind="movie" />} />
+        <Route path="/library/series" element={<Library key="series" kind="series" />} />
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/activity/queue" element={<Queue />} />
         <Route path="/activity/history" element={<History />} />
