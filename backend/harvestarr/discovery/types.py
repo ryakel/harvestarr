@@ -56,6 +56,7 @@ class GroupDraft:
     monitored: bool
     total: int
     owned: int
+    seasons: list[int] | None = None  # that have episodes, for a series
 
 
 @dataclass(frozen=True)
@@ -65,3 +66,4 @@ class DiscoveryResult:
     findings: list[FindingDraft] = field(default_factory=list)
     groups: list[GroupDraft] = field(default_factory=list)
     library_size: int = 0
+    owned_movies: frozenset[int] = frozenset()  # TMDB ids of those with a file

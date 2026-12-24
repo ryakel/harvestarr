@@ -60,6 +60,7 @@ def validate_base_url(url: str) -> str:
 
 class ArrClient:
     guard: type[ReadOnlyTransport] = ReadOnlyTransport
+    rejections = frozenset({401})  # how it answers a wrong key
 
     def __init__(
         self,
@@ -96,7 +97,7 @@ class ArrClient:
                 f"{path} redirected to {redact(response.headers.get('location', '?'))}. "
                 "Check the URL, including any URL base"
             )
-        if response.status_code == 401:
+        if response.status_code in self.rejections:
             raise UpstreamError("The API key was rejected")
         if response.status_code == 404:
             raise NotFoundError(f"{path} returned HTTP 404")

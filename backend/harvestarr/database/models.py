@@ -46,6 +46,7 @@ class Application(Base):
     last_error: Mapped[str | None]
     # Set when a scan was refused because a populated library came back empty.
     empty_library_held: Mapped[bool] = mapped_column(default=False)
+    library_size: Mapped[int | None]  # at the last good scan
     # Whether a user may start searches in it from Harvestarr.
     allow_search: Mapped[bool] = mapped_column(default=False, server_default=false())
     # Whether a user may have it import videos that Harvestarr downloaded.
@@ -221,6 +222,7 @@ class MediaGroup(Base):
     monitored: Mapped[bool]
     total: Mapped[int]
     owned: Mapped[int]
+    seasons: Mapped[list | None]  # that have episodes, for a series
 
 
 class Exclusion(Base):
@@ -324,6 +326,51 @@ class Notification(Base):
     on_import: Mapped[bool] = mapped_column(default=True)
     on_problem: Mapped[bool] = mapped_column(default=True)
     last_error: Mapped[str | None]
+
+
+class OwnedMovie(Base):
+    """A movie with a file, by TMDB id. Without it, "arrived" and "not in Radarr" look alike."""
+
+    __tablename__ = "owned_movies"
+
+    application_id: Mapped[int] = mapped_column(
+        ForeignKey("applications.id", ondelete="CASCADE"), primary_key=True
+    )
+    tmdb_id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+
+
+class Seerr(Base):
+    """Single row: where people ask for movies and series. Only ever read."""
+
+    __tablename__ = "seerr"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    base_url: Mapped[str]
+    external_url: Mapped[str | None]
+    api_key: Mapped[str]
+    version: Mapped[str | None]
+    last_success_at: Mapped[datetime | None]
+    last_error: Mapped[str | None]
+
+
+class MediaRequest(Base):
+    """What someone asked for in Seerr, as of the last read. Declined ones are left out."""
+
+    __tablename__ = "media_requests"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)  # Seerr's own
+    kind: Mapped[str] = mapped_column(String(16))  # movie | tv
+    status: Mapped[str] = mapped_column(String(16))  # pending | approved | failed | completed
+    settled: Mapped[bool]  # whether Seerr itself expects nothing more
+    tmdb_id: Mapped[int]
+    tvdb_id: Mapped[int | None]
+    seasons: Mapped[list]
+    is_4k: Mapped[bool]
+    requested_by: Mapped[str]
+    requested_at: Mapped[datetime]
+    updated_at: Mapped[datetime]
+    title: Mapped[str | None]  # looked up afterwards
+    year: Mapped[int | None]
 
 
 class AuthState(Base):

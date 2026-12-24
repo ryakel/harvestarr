@@ -36,6 +36,9 @@ export function FindingDetails({ finding, onClose }: { finding: Finding; onClose
       <p>
         <Label tone={status.tone}>{status.text}</Label> {finding.explanation}
       </p>
+      {finding.requestedBy.length > 0 && (
+        <p>Requested in Seerr by {finding.requestedBy.join(', ')}.</p>
+      )}
       <h3>What Harvestarr checked</h3>
       <dl className="evidence">
         {finding.evidence.map((item) => (

@@ -57,6 +57,9 @@ class Scheduler:
                     self._requests[application_id] = (trigger, accept_empty)
         self._wake.set()
 
+    def wake(self) -> None:
+        self._wake.set()
+
     def set_interval(self, interval: timedelta) -> None:
         self.interval = interval
         self._wake.set()

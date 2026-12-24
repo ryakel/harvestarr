@@ -1,6 +1,8 @@
-"""Serve synthetic Sonarr, Radarr and Prowlarr APIs for development and tests.
+"""Serve synthetic Sonarr, Radarr, Prowlarr and Seerr APIs for development and tests.
 
-    python -m devarr            Radarr on 17878, Sonarr on 18989, Prowlarr on 19696
+    python -m devarr
+
+Radarr is on 17878, Sonarr on 18989, Prowlarr on 19696 and Seerr on 15055.
 
 Break one on purpose to see how Harvestarr copes:
 
@@ -25,6 +27,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from .data import radarr_library, sonarr_library
 from .imports import add_import_routes
 from .releases import add_prowlarr, add_release_routes
+from .seerr import add_seerr, seerr_library
 
 MODES = (
     "none",
@@ -40,7 +43,9 @@ MODES = (
 
 def create(kind: str, api_key: str = "demo", root: str = "/staging") -> FastAPI:
     """`root` holds the files that can be imported."""
-    library = {"radarr": radarr_library, "sonarr": sonarr_library}.get(kind, dict)()
+    library = {"radarr": radarr_library, "sonarr": sonarr_library, "seerr": seerr_library}.get(
+        kind, dict
+    )()
     app = FastAPI(title=f"devarr {kind}")
     app.state.library = library
     app.state.mode = "none"
@@ -57,8 +62,10 @@ def create(kind: str, api_key: str = "demo", root: str = "/staging") -> FastAPI:
             app.state.requests.append((request.method, path))
             if app.state.mode == "offline":
                 return JSONResponse({"errorMessage": "Starting up"}, 503)
+            if path == "/api/v1/status":  # Seerr's, which needs no key
+                return await call_next(request)
             if app.state.mode == "unauthorized" or request.headers.get("x-api-key") != api_key:
-                return JSONResponse({"error": "Unauthorized"}, 401)
+                return JSONResponse({"error": "Unauthorized"}, 403 if kind == "seerr" else 401)
         return await call_next(request)
 
     @app.post("/_fault")
@@ -77,6 +84,9 @@ def create(kind: str, api_key: str = "demo", root: str = "/staging") -> FastAPI:
 
     if kind == "prowlarr":
         add_prowlarr(app)
+        return app
+    if kind == "seerr":
+        add_seerr(app, library)
         return app
 
     @app.get("/series/{slug}")
@@ -206,9 +216,15 @@ def main() -> None:
     parser.add_argument("--radarr-port", type=int, default=17878)
     parser.add_argument("--sonarr-port", type=int, default=18989)
     parser.add_argument("--prowlarr-port", type=int, default=19696)
+    parser.add_argument("--seerr-port", type=int, default=15055)
     args = parser.parse_args()
     root = os.environ.get("HARVESTARR_STAGING_DIR", "/staging")
-    for kind, port in (("sonarr", args.sonarr_port), ("prowlarr", args.prowlarr_port)):
+    others = {
+        "sonarr": args.sonarr_port,
+        "prowlarr": args.prowlarr_port,
+        "seerr": args.seerr_port,
+    }
+    for kind, port in others.items():
         config = uvicorn.Config(
             create(kind, root=root), host=args.host, port=port, log_level="warning"
         )

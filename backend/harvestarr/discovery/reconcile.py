@@ -6,7 +6,7 @@ from datetime import datetime
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from ..database.models import Application, Finding, MediaGroup
+from ..database.models import Application, Finding, MediaGroup, OwnedMovie
 from .types import DiscoveryResult
 
 
@@ -58,4 +58,10 @@ def reconcile(
     session.add_all(
         MediaGroup(application_id=application.id, **asdict(group)) for group in groups.values()
     )
+    session.execute(delete(OwnedMovie).where(OwnedMovie.application_id == application.id))
+    session.add_all(
+        OwnedMovie(application_id=application.id, tmdb_id=tmdb_id)
+        for tmdb_id in result.owned_movies
+    )
+    application.library_size = result.library_size
     return Changes(added=added, resolved=resolved, open=len(drafts))

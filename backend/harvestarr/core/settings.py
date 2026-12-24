@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     demo_sonarr_url: str = "http://127.0.0.1:18989"
     demo_radarr_url: str = "http://127.0.0.1:17878"
     demo_prowlarr_url: str = "http://127.0.0.1:19696"
+    demo_seerr_url: str = "http://127.0.0.1:15055"
 
     @field_validator("url_base")
     @classmethod

@@ -18,6 +18,7 @@ import {
   useHealth,
   useScan,
   useSearch,
+  useSeerr,
   useSources,
   useTasks,
   useWanted,
@@ -84,6 +85,12 @@ const sharedColumns: Column<Finding>[] = [
     sortKey: 'firstSeenAt',
     hiddenByDefault: true,
     render: (row) => formatRelative(row.firstSeenAt),
+  },
+  {
+    key: 'requestedBy',
+    title: 'Requested By',
+    hiddenByDefault: true,
+    render: (row) => row.requestedBy.join(', '),
   },
 ];
 
@@ -171,11 +178,13 @@ export function Missing({ kind }: { kind: 'movie' | 'episode' }) {
   const [pageSize, setPageSize] = useStored(`${kind}.pageSize`, 20);
   const [specials, setSpecials] = useStored(`${kind}.specials`, true);
   const [open, setOpen] = useState<Finding | null>(null);
+  const { data: seerr } = useSeerr();
   const allColumns = useMemo(() => COLUMNS[kind](setOpen), [kind]);
   const [hidden, setHidden] = useStored(
     `${kind}.hiddenColumns`,
     allColumns.filter((column) => column.hiddenByDefault).map((column) => column.key)
   );
+  const shownColumns = allColumns.filter((column) => seerr || column.key !== 'requestedBy');
   const [search, setSearch] = useState('');
   const query = useDeferredValue(search.trim());
   const [page, setPage] = useState(1);
@@ -228,7 +237,7 @@ export function Missing({ kind }: { kind: 'movie' | 'episode' }) {
     );
 
   const columns: Column<Finding>[] = [
-    ...allColumns.filter((column) => !hidden.includes(column.key)),
+    ...shownColumns.filter((column) => !hidden.includes(column.key)),
     {
       key: 'actions',
       title: 'Actions',
@@ -408,7 +417,7 @@ export function Missing({ kind }: { kind: 'movie' | 'episode' }) {
       {open && <FindingDetails finding={open} onClose={() => setOpen(null)} />}
       {options && (
         <TableOptions
-          columns={allColumns}
+          columns={shownColumns}
           hidden={hidden}
           pageSize={pageSize}
           onHidden={setHidden}

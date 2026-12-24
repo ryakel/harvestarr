@@ -150,6 +150,7 @@ def discover_sonarr(client: ArrClient, cancelled: Callable[[], bool]) -> Discove
                 monitored=series.monitored,
                 total=len(regular),
                 owned=sum(episode.has_file for episode in regular),
+                seasons=sorted({episode.season_number for episode in episodes}),
             )
         )
     return DiscoveryResult(findings, groups, library_size=len(library))

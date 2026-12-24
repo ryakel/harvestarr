@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from .. import __version__
 from ..core.auth import get_auth
 from ..core.time import utcnow
-from ..database.models import Application, Download, Notification, ScanRun, Stream
+from ..database.models import Application, Download, Notification, ScanRun, Seerr, Stream
 from ..database.session import is_current
 from .deps import ApiModel, Config, Db
 
@@ -157,7 +157,18 @@ def health(request: Request, db: Db) -> list[HealthOut]:
                     application_id=app.id,
                 )
             )
-    return checks + _stream_health(request, db) + _notification_health(db)
+    return checks + _stream_health(request, db) + _notification_health(db) + _seerr_health(db)
+
+
+def _seerr_health(db: Db) -> list[HealthOut]:
+    seerr = db.get(Seerr, 1)
+    if seerr is None or not seerr.last_error:
+        return []
+    last = seerr.last_success_at
+    since = f"Requests are from {last:%Y-%m-%d %H:%M} UTC" if last else "No requests were read yet"
+    return [
+        HealthOut(source="Seerr", type="warning", message=f"Seerr: {seerr.last_error}. {since}")
+    ]
 
 
 def _notification_health(db: Db) -> list[HealthOut]:
@@ -275,4 +286,6 @@ def command(body: CommandIn, request: Request, db: Db) -> None:
         raise HTTPException(404, "No such enabled application")
     if body.accept_empty_library and body.application_id is None:
         raise HTTPException(400, "Accept an empty library for one application at a time")
+    if body.application_id is None:
+        request.app.state.requests.request()
     request.app.state.scheduler.request(ids, body.accept_empty_library)

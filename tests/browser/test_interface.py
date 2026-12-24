@@ -596,3 +596,51 @@ def test_a_phone_does_not_zoom_in_on_a_field(page, library):
     size = "element => parseFloat(getComputedStyle(element).fontSize)"
     assert page.get_by_label("First Choice").evaluate(size) >= 16
     assert page.evaluate("document.querySelector('.page-body').scrollWidth") <= 393
+
+
+def test_requests(page, library, upstream, tmp_path):
+    seerr = upstream("seerr")
+    nav = page.get_by_role("navigation", name="Main")
+    page.goto(f"{library.url}/wanted/movies")
+    expect(nav.get_by_role("link", name="Missing Movies")).to_be_visible()
+    expect(nav.get_by_role("link", name="Requests")).to_have_count(0)
+
+    page.goto(f"{library.url}/settings/applications")
+    page.get_by_role("button", name="Connect Seerr").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label(re.compile("^URL")).fill(seerr.url)
+    dialog.get_by_label("API Key").fill("wrong")
+    dialog.get_by_role("button", name="Test").click()
+    expect(dialog.get_by_role("alert")).to_contain_text("API key was rejected")
+    dialog.get_by_label("API Key").fill("demo")
+    dialog.get_by_role("button", name="Test").click()
+    expect(dialog.get_by_role("status")).to_contain_text("Connected to version 3.5.2")
+    dialog.get_by_role("button", name="Save").click()
+    expect(dialog).to_be_hidden()
+    expect(page.get_by_role("button", name=re.compile("^Seerr"))).to_contain_text("Connected")
+    page.screenshot(path=tmp_path / "settings.png")
+
+    page.get_by_role("link", name="Wanted").click()
+    nav.get_by_role("link", name="Requests").click()
+    lost = page.get_by_role("row").filter(has_text="The Winter Ferry")
+    expect(lost).to_contain_text("Not in Radarr", timeout=20_000)
+    expect(lost.get_by_role("link")).to_have_attribute("href", f"{seerr.url}/movie/70001")
+    expect(page.get_by_role("row").filter(has_text="Harbor Lights")).to_contain_text("2 Missing")
+    expect(page.get_by_role("row").filter(has_text="Paper Moons")).to_contain_text("june")
+    expect(page.get_by_text("Eleven Kinds of Rain")).to_have_count(0)
+    page.screenshot(path=tmp_path / "requests.png")
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.wait_for_timeout(500)  # the menu slides away
+    page.screenshot(path=tmp_path / "requests-phone.png")
+    page.set_viewport_size({"width": 1280, "height": 900})
+
+    page.get_by_role("button", name="Why is Glass Harbor missing?").first.click()
+    expect(dialog).to_contain_text("Requested in Seerr by june, mira.")
+    page.keyboard.press("Escape")
+    choose_filter(page, "All")
+    expect(page.get_by_role("row").filter(has_text="Eleven Kinds")).to_contain_text("Arrived")
+
+    seerr.state.mode = "offline"
+    page.get_by_role("button", name="Scan Now").click()
+    expect(page.get_by_text("Seerr could not be read")).to_be_visible(timeout=40_000)
+    expect(page.get_by_role("row").filter(has_text="Eleven Kinds")).to_be_visible()

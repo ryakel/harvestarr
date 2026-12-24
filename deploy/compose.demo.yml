@@ -24,6 +24,7 @@ services:
       HARVESTARR_DEMO_SONARR_URL: http://upstreams:18989
       HARVESTARR_DEMO_RADARR_URL: http://upstreams:17878
       HARVESTARR_DEMO_PROWLARR_URL: http://upstreams:19696
+      HARVESTARR_DEMO_SEERR_URL: http://upstreams:15055
     volumes:
       - staging:/staging
     tmpfs:

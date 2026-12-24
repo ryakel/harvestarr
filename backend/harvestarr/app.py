@@ -22,6 +22,7 @@ from .api import (
     legacy,
     notifications,
     releases,
+    requests,
     sources,
     stream_settings,
     streams,
@@ -33,11 +34,12 @@ from .api.deps import require_auth
 from .core.auth import get_auth
 from .core.ratelimit import AttemptLimiter
 from .core.settings import Settings, get_settings
-from .database.models import ALL_MOVIES, Application, Source, Stream
+from .database.models import ALL_MOVIES, Application, Seerr, Source, Stream
 from .database.session import make_engine, make_sessions, migrate
 from .discovery.scan import Scanner
 from .notifications import Notifier
 from .releases import Offers
+from .requests import RequestReader
 from .scheduler import Scheduler
 from .streaming.automatic import Automatic
 from .streaming.demo import DemoSite
@@ -80,6 +82,11 @@ def _seed_demo(sessions, settings: Settings) -> None:
             source = Source(kind="prowlarr", name="Prowlarr (demo)", api_key="demo", base_url="")
             session.add(source)
         source.base_url = settings.demo_prowlarr_url
+        seerr = session.get(Seerr, 1)
+        if seerr is None:
+            seerr = Seerr(id=1, api_key="demo", base_url="")
+            session.add(seerr)
+        seerr.base_url = settings.demo_seerr_url
 
 
 def _seed_demo_stream(session, app: Application) -> None:
@@ -121,7 +128,14 @@ def create_app(settings: Settings | None = None, site=None) -> FastAPI:
         searcher = Searcher(sessions, import_series=settings.import_series_set)
         searcher.recover_interrupted()
         interval = timedelta(minutes=settings.scan_interval_minutes)
-        scheduler = Scheduler(sessions, scanner, interval, searcher.follow_up)
+        reader = RequestReader(sessions, lambda: scheduler.interval)
+
+        def chore() -> None:
+            searcher.follow_up()
+            reader.run_if_due()
+
+        scheduler = Scheduler(sessions, scanner, interval, chore)
+        app.state.requests = reader
         app.state.engine = engine
         app.state.sessions = sessions
         app.state.scheduler = scheduler
@@ -188,6 +202,7 @@ def create_app(settings: Settings | None = None, site=None) -> FastAPI:
     protected.include_router(actions.router)
     protected.include_router(sources.router)
     protected.include_router(releases.router)
+    protected.include_router(requests.router)
     protected.include_router(general.router)
     protected.include_router(notifications.router)
     protected.include_router(legacy.router)

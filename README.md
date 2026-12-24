@@ -9,6 +9,8 @@ searches, grabs or imports. It never deletes anything in them, or changes what i
 - **Missing Episodes**: aired episodes with no file, including specials
 - **Incomplete Collections**: what you own, and what would complete each one
 - **Calendar**: what is coming, and what came out but never arrived
+- **Requests**: connect Seerr to see who asked for a missing item, and which requests never arrived,
+  such as one that was approved but isn't in Radarr. Harvestarr only reads from Seerr
 - **Why?**: every item shows what was checked, what is uncertain and what you can do next
 - **Links**: open an item in Sonarr or Radarr, or Radarr's page for adding a movie it doesn't track
 - **Search**: once you allow it for an application, have Sonarr or Radarr look for an item.
@@ -43,7 +45,7 @@ To see how it handles an outage, run this and then choose Scan Now:
     curl -X POST 'http://127.0.0.1:17878/_fault?mode=offline'
 
 Other modes: `empty`, `unauthorized`, `truncated-queue`, `client-lost`, `client-down`, `none`. The demo
-Prowlarr on port 19696 also has `indexer-paused`.
+Prowlarr on port 19696 also has `indexer-paused`. The demo Seerr is on port 15055.
 
 ## Run it for real
 
@@ -54,10 +56,10 @@ Download [docker-compose.yml](docker-compose.yml) into a new folder, and there:
 
 Open http://127.0.0.1:8790 and create the login straight away: until you do, anyone who can
 reach the page can create it. Then add Sonarr and Radarr under Settings > Applications,
-and Prowlarr under Settings > Sources. Use a Prowlarr URL that Sonarr and Radarr can reach too.
+and Prowlarr under Settings > Sources. Seerr, if you use it, is under Settings > Applications too. Use a Prowlarr URL that Sonarr and Radarr can reach too.
 
-Tested against real Sonarr 4.0.6 and 4.0.20, Radarr 5.8.3 and 7.0.3, and Prowlarr 2.0.5 and 3.2.1, in disposable
-containers with tiny libraries (`make contract`). Older versions are not supported.
+Tested against real Sonarr 4.0.6 and 4.0.20, Radarr 5.8.3 and 7.0.3, and Prowlarr 2.0.5 and 3.2.1, and Seerr 3.5.2,
+Overseerr 1.34.0 and Jellyseerr 2.7.3, in disposable containers with tiny libraries (`make contract`). Older versions are not supported.
 
 ### Streams
 
