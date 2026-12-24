@@ -30,7 +30,8 @@ Done: snoozing, notifications, searches in Sonarr and Radarr, with a history (`d
 through Prowlarr, handing the chosen release to Sonarr or Radarr (`docs/adr/0006`). Left:
 
 1. The same for Newznab and Torznab indexers directly. On hold, see `docs/adr/0008`
-2. Adding an untracked movie to Radarr
+2. Import lists: seeing them, turning them on or off, and unblocking an item. Adding and removing
+   movies and series is done, see `docs/adr/0010`
 
 ## Phase 3: streaming acquisition
 

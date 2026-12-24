@@ -38,6 +38,7 @@ from .core.settings import Settings, get_settings
 from .database.models import ALL_MOVIES, Application, Seerr, Source, Stream
 from .database.session import make_engine, make_sessions, migrate
 from .discovery.scan import Scanner
+from .library import Librarian
 from .notifications import Notifier
 from .releases import Offers
 from .requests import RequestReader
@@ -75,6 +76,7 @@ def _seed_demo(sessions, settings: Settings) -> None:
                 session.add(row)
             row.base_url = url
             row.allow_search = True
+            row.allow_manage = True
             row.allow_import = settings.staging_dir is not None
             if row.allow_import:
                 _seed_demo_stream(session, row)
@@ -134,8 +136,11 @@ def create_app(settings: Settings | None = None, site=None) -> FastAPI:
         def chore() -> None:
             searcher.follow_up()
             reader.run_if_due()
+            librarian.scan_again()
 
         scheduler = Scheduler(sessions, scanner, interval, chore)
+        librarian = Librarian(sessions, lambda application_id: scheduler.request([application_id]))
+        app.state.librarian = librarian
         app.state.requests = reader
         app.state.engine = engine
         app.state.sessions = sessions

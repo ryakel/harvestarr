@@ -74,6 +74,7 @@ class QueueItem(ArrModel):
     # One of these is present, depending on the application.
     episode_id: int | None = None
     movie_id: int | None = None
+    series_id: int | None = None  # besides episode_id
 
     @property
     def acquisition(self) -> Acquisition:

@@ -52,12 +52,24 @@ export function actionStatus({ kind, status, grabbed }: Action): { text: string;
           : { text: 'Nothing Downloaded', tone: 'warning' };
       }
       return {
-        text: { search: 'Search Started', grab: 'Accepted', import: 'Imported' }[kind],
+        text: {
+          search: 'Search Started',
+          grab: 'Accepted',
+          import: 'Imported',
+          add: 'Added',
+          remove: 'Removed',
+        }[kind],
         tone: 'success',
       };
     case 'refused':
       return {
-        text: { search: 'Not Searched', grab: 'Not Grabbed', import: 'Not Imported' }[kind],
+        text: {
+          search: 'Not Searched',
+          grab: 'Not Grabbed',
+          import: 'Not Imported',
+          add: 'Not Added',
+          remove: 'Not Removed',
+        }[kind],
         tone: 'warning',
       };
     case 'failed':
@@ -202,10 +214,10 @@ export function nextStep(finding: Finding): string {
       return `Reconnect the download client in ${app}. Until then, this may already be downloading.`;
   }
   if (finding.evidence.some((item) => item.label === 'Exclusions')) {
-    return `If you want it after all, take it off ${app}'s exclusion list, then add it there.`;
+    return `If you want it after all, add it. ${app}'s exclusion list only stops lists from adding it.`;
   }
   if (finding.reason === 'notInLibrary') {
-    return `If you want it, add it in ${app}.`;
+    return `If you want it, add it to ${app}.`;
   }
   if (!finding.monitored) {
     return `If you want it, turn on monitoring in ${app}.`;

@@ -4,10 +4,11 @@ import {
   faCircleQuestion,
   faClock,
   faFilter,
+  faPlus,
   faRotateLeft,
 } from '@fortawesome/free-solid-svg-icons';
 import { useState } from 'react';
-import { type Finding, useCollections, useExclude, useScan, useTasks } from '../api';
+import { type Finding, useCollections, useExclude, useManaged, useScan, useTasks } from '../api';
 import {
   Alert,
   IconButton,
@@ -21,6 +22,7 @@ import {
 } from '../Components/ui';
 import { formatDate, statusOf } from '../format';
 import { useStored } from '../preferences';
+import { AddItem } from '../Library/AddItem';
 import { FindingDetails } from './FindingDetails';
 import { Empty } from './Missing';
 import { Snooze, type Snoozing } from './Snooze';
@@ -35,6 +37,8 @@ const FILTERS = [
 export function Collections() {
   const [filter, setFilter] = useStored('collection.filter', 'all');
   const [open, setOpen] = useState<Finding | null>(null);
+  const [adding, setAdding] = useState<Finding | null>(null);
+  const managed = useManaged('radarr');
   const { data, error } = useCollections(filter);
   const { data: tasks } = useTasks();
   const scan = useScan();
@@ -127,6 +131,15 @@ export function Collections() {
                   {movie.evidence.some((item) => item.label === 'Exclusions') && (
                     <Label tone="info">Excluded in Radarr</Label>
                   )}
+                  {movie.reason === 'notInLibrary' &&
+                    movie.externalIds.tmdb &&
+                    managed.some((app) => app.id === movie.applicationId) && (
+                      <IconButton
+                        icon={faPlus}
+                        label={`Add ${movie.title}`}
+                        onClick={() => setAdding(movie)}
+                      />
+                    )}
                   <IconButton
                     icon={faCircleQuestion}
                     label={`Why is ${movie.title} missing?`}
@@ -139,6 +152,13 @@ export function Collections() {
         </section>
       ))}
       {snoozing && <Snooze items={snoozing} onClose={() => setSnoozing(null)} />}
+      {adding && (
+        <AddItem
+          applications={managed.filter((app) => app.id === adding.applicationId)}
+          tmdbId={Number(adding.externalIds.tmdb)}
+          onClose={() => setAdding(null)}
+        />
+      )}
       {open && <FindingDetails finding={open} onClose={() => setOpen(null)} />}
     </PageContent>
   );

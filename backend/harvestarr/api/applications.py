@@ -28,6 +28,7 @@ class ApplicationOut(ApiModel):
     empty_library_held: bool
     allow_search: bool
     allow_import: bool
+    allow_manage: bool
     import_path: str | None
 
 
@@ -41,6 +42,7 @@ class ApplicationIn(ApiModel):
     enabled: bool = True
     allow_search: bool = False
     allow_import: bool = False
+    allow_manage: bool = False
     import_path: Annotated[str, Field(max_length=500)] | None = None
 
     @model_validator(mode="after")
@@ -114,6 +116,7 @@ def update(application_id: int, body: ApplicationIn, request: Request, db: Db) -
     application.enabled = body.enabled
     application.allow_search = body.allow_search
     application.allow_import = body.allow_import
+    application.allow_manage = body.allow_manage
     application.import_path = body.import_path
     db.commit()
     request.app.state.scheduler.request([application.id])

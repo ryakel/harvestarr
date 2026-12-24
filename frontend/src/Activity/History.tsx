@@ -8,7 +8,7 @@ const COLUMNS: Column<Action>[] = [
   { key: 'app', title: 'Application', render: (row) => row.applicationName },
   { key: 'title', title: 'Item', className: 'wrap', render: (row) => row.title },
   { key: 'kind', title: 'Action', render: (row) =>
-        ({ search: 'Search', grab: 'Grab', import: 'Import' })[row.kind] +
+        ({ search: 'Search', grab: 'Grab', import: 'Import', add: 'Add', remove: 'Remove' })[row.kind] +
         (row.automatic ? ' (Automatic)' : '') },
   {
     key: 'status',
@@ -36,7 +36,7 @@ export function History() {
     <PageContent title="History">
       {error && <Alert tone="danger">{error.message}</Alert>}
       {!data && !error && <Loading />}
-      {data?.length === 0 && <Alert tone="info">Searches, grabs and imports you start will be listed here</Alert>}
+      {data?.length === 0 && <Alert tone="info">What you search for, grab, import, add and remove will be listed here</Alert>}
       {!!data?.length && <Table caption="History" columns={COLUMNS} rows={data} />}
     </PageContent>
   );

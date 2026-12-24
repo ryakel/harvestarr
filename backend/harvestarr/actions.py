@@ -90,6 +90,63 @@ def item_name(finding: Finding) -> str:
     return f"{finding.title} ({finding.year})" if finding.year else finding.title
 
 
+def record(
+    sessions: sessionmaker[Session],
+    application: Application,
+    key: str,
+    title: str,
+    status: str,
+    message: str | None,
+    kind: str,
+    release_title: str | None = None,
+    automatic: bool = False,
+) -> Action:
+    action = Action(
+        application_id=application.id,
+        application_name=application.name,
+        finding_key=key,
+        title=title,
+        kind=kind,
+        release_title=release_title,
+        status=status,
+        message=message,
+        requested_at=utcnow(),
+        automatic=automatic,
+    )
+    with sessions.begin() as session:
+        session.add(action)
+    return action
+
+
+def send(
+    sessions: sessionmaker[Session],
+    application: Application,
+    key: str,
+    title: str,
+    start: Callable[[], tuple[bool, str]],
+    kind: str,
+    release_title: str | None = None,
+    automatic: bool = False,
+) -> Action:
+    """Do it, once, and record what came of it."""
+    # Written down before sending, so not even a crash can leave it unrecorded.
+    action = record(
+        sessions, application, key, title, "sending", None, kind, release_title, automatic
+    )
+    try:
+        taken, message = start()
+        status = "sent" if taken else "refused"
+    except UnknownOutcomeError as error:
+        status, message = "unknown", str(error)
+    except UpstreamError as error:
+        status, message = "failed", str(error)
+    with sessions.begin() as session:
+        action = session.get(Action, action.id)
+        action.status, action.message = status, redact(message)
+    logger.info("%s for %s: %s", action.kind.capitalize(), action.title, status)
+    return action
+
+
 class Searcher:
     def __init__(
         self,
@@ -317,26 +374,21 @@ class Searcher:
         self,
         application: Application,
         finding: Finding,
-        send: Callable[[], tuple[bool, str]],
+        start: Callable[[], tuple[bool, str]],
         kind: str = "search",
         release_title: str | None = None,
         automatic: bool = False,
     ) -> Action:
-        """Do it, once, and record what came of it."""
-        # Written down before sending, so not even a crash can leave it unrecorded.
-        action = self._record(application, finding, "sending", None, kind, release_title, automatic)
-        try:
-            taken, message = send()
-            status = "sent" if taken else "refused"
-        except UnknownOutcomeError as error:
-            status, message = "unknown", str(error)
-        except UpstreamError as error:
-            status, message = "failed", str(error)
-        with self._sessions.begin() as session:
-            action = session.get(Action, action.id)
-            action.status, action.message = status, redact(message)
-        logger.info("%s for %s: %s", action.kind.capitalize(), action.title, status)
-        return action
+        return send(
+            self._sessions,
+            application,
+            finding.key,
+            item_name(finding),
+            start,
+            kind,
+            release_title,
+            automatic,
+        )
 
     def _record(
         self,
@@ -348,18 +400,14 @@ class Searcher:
         release_title: str | None = None,
         automatic: bool = False,
     ) -> Action:
-        action = Action(
-            application_id=application.id,
-            application_name=application.name,
-            finding_key=finding.key,
-            title=item_name(finding),
-            kind=kind,
-            release_title=release_title,
-            status=status,
-            message=message,
-            requested_at=utcnow(),
-            automatic=automatic,
+        return record(
+            self._sessions,
+            application,
+            finding.key,
+            item_name(finding),
+            status,
+            message,
+            kind,
+            release_title,
+            automatic,
         )
-        with self._sessions.begin() as session:
-            session.add(action)
-        return action

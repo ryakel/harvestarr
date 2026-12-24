@@ -4,13 +4,22 @@ import {
   faCircleInfo,
   faTriangleExclamation,
 } from '@fortawesome/free-solid-svg-icons';
-import type { Finding } from '../api';
+import { useState } from 'react';
+import { type Finding, useManaged } from '../api';
 import { episodeNumber, formatRelative, nextStep, statusOf } from '../format';
 import { Label, Modal } from '../Components/ui';
+import { AddItem } from '../Library/AddItem';
 
 const ICONS = { ok: faCircleCheck, info: faCircleInfo, warning: faTriangleExclamation };
 
 export function FindingDetails({ finding, onClose }: { finding: Finding; onClose: () => void }) {
+  const [adding, setAdding] = useState(false);
+  const applications = useManaged('radarr').filter((app) => app.id === finding.applicationId);
+  const tmdbId = Number(finding.externalIds.tmdb);
+  const canAdd = finding.reason === 'notInLibrary' && tmdbId > 0 && applications.length > 0;
+  if (adding) {
+    return <AddItem applications={applications} tmdbId={tmdbId} onClose={onClose} />;
+  }
   const status = statusOf(finding);
   const title =
     finding.kind === 'episode'
@@ -22,7 +31,7 @@ export function FindingDetails({ finding, onClose }: { finding: Finding; onClose
       onClose={onClose}
       footer={
         <>
-          {finding.link && (
+          {finding.link && !canAdd && (
             <a className="button push-left" href={finding.link} target="_blank" rel="noreferrer">
               {finding.reason === 'notInLibrary' ? 'Add' : 'Open'} in {finding.applicationName}
             </a>
@@ -30,6 +39,15 @@ export function FindingDetails({ finding, onClose }: { finding: Finding; onClose
           <button type="button" className="button" onClick={onClose}>
             Close
           </button>
+          {canAdd && (
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={() => setAdding(true)}
+            >
+              Add to {finding.applicationName}
+            </button>
+          )}
         </>
       }
     >

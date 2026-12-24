@@ -270,3 +270,9 @@ small.muted + .field { margin-top: 14px; }
 .cookies { align-items: center; margin-bottom: 10px; }
 /* iPhones zoom in on a field with smaller text, and stay zoomed in. */
 @media (max-width: 768px), (pointer: coarse) { input, select, textarea { font-size: 16px !important; } }
+
+.found { margin: 0; padding: 0; list-style: none; }
+.found button { display: block; width: 100%; padding: 10px; border: 0; border-bottom: 1px solid var(--border); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.found button:hover:not(:disabled) { background: var(--row-hover); }
+.found button:disabled { cursor: default; opacity: 0.7; }
+.found-overview { display: -webkit-box; overflow: hidden; margin-top: 4px; color: var(--muted); font-size: 13px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }

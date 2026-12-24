@@ -2,10 +2,11 @@ import {
   faArrowsRotate,
   faEye,
   faFilter,
+  faPlus,
   faSort,
 } from '@fortawesome/free-solid-svg-icons';
 import { useDeferredValue, useEffect, useState } from 'react';
-import { type LibraryItem, urlBase, useLibrary, useScan, useTasks } from '../api';
+import { type LibraryItem, urlBase, useLibrary, useManaged, useScan, useTasks } from '../api';
 import { type Column, Pager, type Sort, Table } from '../Components/Table';
 import {
   Alert,
@@ -21,6 +22,7 @@ import {
 import { formatDate, libraryStatus } from '../format';
 import { useStored } from '../preferences';
 import { Empty } from '../Wanted/Missing';
+import { AddItem } from './AddItem';
 import { ItemDetails } from './ItemDetails';
 
 const FILTERS: Choice[] = [
@@ -101,6 +103,8 @@ export function Library({ kind }: { kind: 'movie' | 'series' }) {
     filter,
     query,
   });
+  const managed = useManaged(kind === 'movie' ? 'radarr' : 'sonarr');
+  const [adding, setAdding] = useState(false);
   const { data: tasks } = useTasks();
   const scan = useScan();
   useEffect(() => setPage(1), [filter, query, sort]);
@@ -118,12 +122,21 @@ export function Library({ kind }: { kind: 'movie' | 'series' }) {
       toolbar={
         <Toolbar
           left={
-            <ToolbarButton
-              icon={faArrowsRotate}
-              label="Scan Now"
-              busy={scan.isPending || tasks?.some((task) => task.running)}
-              onClick={() => scan.mutate({})}
-            />
+            <>
+              <ToolbarButton
+                icon={faArrowsRotate}
+                label="Scan Now"
+                busy={scan.isPending || tasks?.some((task) => task.running)}
+                onClick={() => scan.mutate({})}
+              />
+              {managed.length > 0 && (
+                <ToolbarButton
+                  icon={faPlus}
+                  label={kind === 'movie' ? 'Add Movie' : 'Add Series'}
+                  onClick={() => setAdding(true)}
+                />
+              )}
+            </>
           }
           right={
             <>
@@ -207,6 +220,7 @@ export function Library({ kind }: { kind: 'movie' | 'series' }) {
           />
         </>
       )}
+      {adding && <AddItem applications={managed} onClose={() => setAdding(false)} />}
       {open && <ItemDetails item={open} onClose={() => setOpen(null)} />}
     </PageContent>
   );

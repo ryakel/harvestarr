@@ -40,6 +40,7 @@ export function Applications() {
               {app.enabled && !app.lastError && app.lastSuccessAt && <Label tone="success">Connected</Label>}
               {app.allowSearch && <Label tone="info">Searches Allowed</Label>}
               {app.allowImport && <Label tone="info">Imports Allowed</Label>}
+              {app.allowManage && <Label tone="info">Changes Allowed</Label>}
               {app.version && <Label>{app.version}</Label>}
             </span>
             <span className="muted">Last read {formatRelative(app.lastSuccessAt)}</span>
@@ -76,6 +77,7 @@ function Editor({ application, onClose }: { application: Application | null; onC
           enabled: application.enabled,
           allowSearch: application.allowSearch,
           allowImport: application.allowImport,
+          allowManage: application.allowManage,
           importPath: application.importPath,
         }
       : {
@@ -86,6 +88,7 @@ function Editor({ application, onClose }: { application: Application | null; onC
           enabled: true,
           allowSearch: false,
           allowImport: false,
+          allowManage: false,
           importPath: null,
         }
   );
@@ -232,6 +235,19 @@ function Editor({ application, onClose }: { application: Application | null; onC
           Adds a search button to missing items. {form.kind === 'sonarr' ? 'Sonarr' : 'Radarr'} then
           downloads what it finds, or a release you pick, by its own rules. Harvestarr only
           does this by itself if you turn that on under Settings &gt; Sources.
+        </small>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={form.allowManage}
+            onChange={(event) => set({ allowManage: event.target.checked })}
+          />
+          Allow Adding and Removing
+        </label>
+        <small className="muted">
+          Lets you add {form.kind === 'sonarr' ? 'series' : 'movies'} to{' '}
+          {form.kind === 'sonarr' ? 'Sonarr' : 'Radarr'} from here, and remove them. Only when you
+          click, and your files are never deleted.
         </small>
         <label className="check">
           <input

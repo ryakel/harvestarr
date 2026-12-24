@@ -690,3 +690,53 @@ def test_library(page, library, tmp_path):
     expect(posters.first).to_be_visible()
     page.wait_for_function(loaded)
     page.screenshot(path=tmp_path / "phone.png")
+
+
+def test_adding_and_removing(page, library, tmp_path):
+    dialog = page.get_by_role("dialog")
+    page.goto(f"{library.url}/library/movies")
+    poster = page.locator(".poster")
+    expect(poster.filter(has_text="Eleven Kinds of Rain")).to_be_visible()
+    expect(page.get_by_role("button", name="Add Movie")).to_have_count(0)  # until it is allowed
+
+    page.goto(f"{library.url}/settings/applications")
+    page.get_by_role("button", name=re.compile("^Radarr")).click()
+    dialog.get_by_label("Allow Adding and Removing").check()
+    page.screenshot(path=tmp_path / "setting.png")
+    dialog.get_by_role("button", name="Save").click()
+    expect(page.get_by_text("Changes Allowed")).to_be_visible()
+
+    page.goto(f"{library.url}/library/movies")
+    page.get_by_role("button", name="Add Movie").click()
+    dialog.get_by_role("searchbox").fill("lantern")
+    dialog.get_by_role("button", name="Search").click()
+    found = dialog.get_by_role("listitem").filter(has_text="Lantern Keeper")
+    expect(found).to_have_count(2)
+    page.screenshot(path=tmp_path / "found.png")
+    found.filter(has_text="2019").get_by_role("button").click()
+    expect(dialog.get_by_label("Folder")).to_have_value("/media")
+    dialog.get_by_label("Quality Profile").select_option("HD-1080p")
+    page.screenshot(path=tmp_path / "choose.png")
+    dialog.get_by_role("button", name="Add to Radarr").click()
+    expect(dialog.get_by_text("Radarr added it")).to_be_visible()
+    dialog.get_by_role("button", name="Close").last.click()
+    expect(poster.filter(has_text="The Lantern Keeper")).to_be_visible(timeout=20_000)
+
+    page.goto(f"{library.url}/wanted/collections")
+    page.get_by_role("button", name="Add Copper Canyon: Origins").click()
+    expect(dialog.get_by_label("Quality Profile")).to_have_value("4")  # remembered
+    dialog.get_by_role("button", name="Add to Radarr").click()
+    expect(dialog.get_by_text("Radarr added it")).to_be_visible()
+
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(f"{library.url}/library/movies")
+    poster.filter(has_text="Eleven Kinds of Rain").click()
+    dialog.get_by_role("button", name="Remove").click()
+    expect(dialog).to_contain_text("Your files stay on disk")
+    dialog.get_by_label(re.compile("lists add it again")).check()
+    page.screenshot(path=tmp_path / "remove.png")
+    dialog.get_by_role("button", name="Remove from Radarr").click()
+    expect(dialog.get_by_text("kept its files")).to_be_visible()
+    dialog.get_by_role("button", name="Close").last.click()
+    expect(poster.filter(has_text="Eleven Kinds of Rain")).to_have_count(0)
+    assert [row["title"] for row in library.radarr.state.excluded] == ["Eleven Kinds of Rain"]
