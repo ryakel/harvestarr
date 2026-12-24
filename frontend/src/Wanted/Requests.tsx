@@ -128,7 +128,7 @@ export function Requests() {
     >
       {seerr === null && (
         <Alert tone="info">
-          Seerr is not connected. <Link to="/settings/applications">Connect it</Link> to see who
+          Seerr (formerly Overseerr) is not connected. <Link to="/settings/applications">Connect it</Link> to see who
           asked for what, and which requests never arrived.
         </Alert>
       )}
