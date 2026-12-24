@@ -608,6 +608,8 @@ def test_requests(page, library, upstream, tmp_path):
     page.goto(f"{library.url}/settings/applications")
     page.get_by_role("button", name="Connect Seerr").click()
     dialog = page.get_by_role("dialog")
+    expect(dialog).to_contain_text("formerly Overseerr")
+    page.screenshot(path=tmp_path / "connect.png")
     dialog.get_by_label(re.compile("^URL")).fill(seerr.url)
     dialog.get_by_label("API Key").fill("wrong")
     dialog.get_by_role("button", name="Test").click()

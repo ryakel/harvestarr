@@ -12,8 +12,9 @@ export function SeerrSettings({ locked }: { locked: boolean }) {
     <>
       <h2 className="section-title">Requests</h2>
       <p className="muted">
-        Connect Seerr, Overseerr or Jellyseerr to see who asked for a missing item, and which
-        requests never arrived. Harvestarr only reads from it.
+        Connect Seerr to see who asked for a missing item, and which requests never arrived.
+        Harvestarr only reads from it. Seerr was formerly known as Overseerr and Jellyseerr, and
+        those still work here.
       </p>
       {error && <Alert tone="danger">{error.message}</Alert>}
       {data === undefined && !error && <Loading />}
@@ -68,7 +69,7 @@ function Editor({ saved, onClose }: { saved: SeerrConnection | null; onClose: ()
   const problem = save.error ?? test.error ?? remove.error;
   return (
     <Modal
-      title={saved ? 'Edit Seerr' : 'Connect Seerr'}
+      title={saved ? 'Edit Seerr' : 'Connect Seerr (formerly Overseerr)'}
       onClose={onClose}
       footer={
         <>

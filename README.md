@@ -10,7 +10,7 @@ searches, grabs or imports. It never deletes anything in them, or changes what i
 - **Incomplete Collections**: what you own, and what would complete each one
 - **Library**: every movie and series, as posters or a table, with what each one lacks
 - **Calendar**: what is coming, and what came out but never arrived
-- **Requests**: connect Seerr to see who asked for a missing item, and which requests never arrived,
+- **Requests**: connect Seerr (formerly Overseerr) to see who asked for a missing item, and which requests never arrived,
   such as one that was approved but isn't in Radarr. Harvestarr only reads from Seerr
 - **Why?**: every item shows what was checked, what is uncertain and what you can do next
 - **Links**: open an item in Sonarr or Radarr, or Radarr's page for adding a movie it doesn't track
