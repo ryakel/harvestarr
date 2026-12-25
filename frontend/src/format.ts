@@ -91,6 +91,8 @@ export function downloadStatus({ status }: Download): { text: string; tone: Tone
       return { text: 'Downloading', tone: 'queue' };
     case 'importing':
       return { text: 'Importing', tone: 'queue' };
+    case 'ready':
+      return { text: 'Waiting for Sonarr', tone: 'queue' };
     case 'imported':
       return { text: 'Imported', tone: 'success' };
     case 'failed':

@@ -382,6 +382,40 @@ def test_downloading_an_episode_from_a_stream(page, library, tmp_path):
     expect(page.get_by_role("button", name="Low Tide", exact=True)).to_have_count(0)
 
 
+def test_letting_sonarr_choose(page, library, tmp_path):
+    page.goto(f"{library.url}/settings/applications")
+    dialog = page.get_by_role("dialog")
+    page.get_by_role("button", name="Radarr").click()
+    dialog.get_by_label("Allow Imports").check()
+    expect(dialog.get_by_label("Let Sonarr Choose")).to_have_count(0)
+    dialog.get_by_role("button", name="Cancel").click()
+
+    page.get_by_role("button", name="Sonarr").click()
+    choose = dialog.get_by_label("Let Sonarr Choose")
+    expect(choose).to_have_count(0)
+    dialog.get_by_label("Allow Imports").check()
+    choose.check()
+    expect(dialog.get_by_text("Save, then open this again")).to_be_visible()
+    dialog.get_by_role("button", name="Save").click()
+    expect(dialog).to_have_count(0)
+
+    page.get_by_role("button", name="Sonarr").click()
+    steps = dialog.get_by_role("region", name="What to enter in Sonarr")
+    expect(steps.get_by_text("/newznab")).to_be_visible()
+    key = steps.get_by_label("API Key for Both").input_value()
+    assert re.fullmatch("[0-9a-f]{32}", key)
+    steps.scroll_into_view_if_needed()
+    page.screenshot(path=tmp_path / "choose.png")
+    page.set_viewport_size({"width": 390, "height": 844})
+    steps.scroll_into_view_if_needed()
+    page.screenshot(path=tmp_path / "choose-phone.png")
+    dialog.get_by_label("Allow Imports").uncheck()
+    dialog.get_by_role("button", name="Save").click()
+    expect(dialog).to_have_count(0)
+    answer = page.context.request.get(f"{library.url}/newznab/api?t=search&apikey={key}")
+    assert "<error" in answer.text()
+
+
 def test_downloading_a_movie_from_a_stream(page, library, tmp_path):
     url = library.url
     page.goto(f"{url}/settings/applications")

@@ -142,6 +142,21 @@ def test_a_video_is_saved_whole(site, media, folder):
     assert seen[-1] == 1
 
 
+def test_the_size_is_known_without_a_download(site, media, monkeypatch):
+    size = {"format_id": "1", "ext": "mp4", "url": SiteIE.media}
+    wide = {"formats": [size | {"width": 1920, "height": 800}]}
+    monkeypatch.setattr(SiteIE, "extra", wide)
+    assert site.lines(f"{PAGE}a", DownloadOptions()) == 1080
+    monkeypatch.setattr(SiteIE, "extra", {"formats": [size]})
+    with pytest.raises(StreamError, match="how large"):
+        site.lines(f"{PAGE}a", DownloadOptions("best"))
+    monkeypatch.setattr(SiteIE, "extra", {"live_status": "is_live"})
+    with pytest.raises(StreamError, match="live stream"):
+        site.lines(f"{PAGE}a", DownloadOptions())
+    with pytest.raises(StreamError, match="allowed site"):
+        site.lines("https://elsewhere.example/watch?v=a", DownloadOptions())
+
+
 def test_a_download_can_be_stopped(site, media, folder):
     def stop(_fraction):
         raise StoppedError

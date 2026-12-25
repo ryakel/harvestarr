@@ -1,6 +1,6 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPlus } from '@fortawesome/free-solid-svg-icons';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { type Application, type ApplicationInput, request, useApplications, useStatus } from '../api';
 import { Alert, Label, Loading, Modal, PageContent } from '../Components/ui';
@@ -79,6 +79,7 @@ function Editor({ application, onClose }: { application: Application | null; onC
           allowImport: application.allowImport,
           allowManage: application.allowManage,
           importPath: application.importPath,
+          decides: application.decides,
         }
       : {
           kind: 'sonarr',
@@ -90,6 +91,7 @@ function Editor({ application, onClose }: { application: Application | null; onC
           allowImport: false,
           allowManage: false,
           importPath: null,
+          decides: false,
         }
   );
   const { data: status } = useStatus();
@@ -170,7 +172,7 @@ function Editor({ application, onClose }: { application: Application | null; onC
               onChange={(event) => {
                 const kind = event.target.value as 'sonarr' | 'radarr';
                 const untouched = form.name === 'Sonarr' || form.name === 'Radarr';
-                set({ kind, allowImport: false, name: untouched ? (kind === 'sonarr' ? 'Sonarr' : 'Radarr') : form.name });
+                set({ kind, allowImport: false, decides: false, name: untouched ? (kind === 'sonarr' ? 'Sonarr' : 'Radarr') : form.name });
               }}
             >
               <option value="sonarr">Sonarr</option>
@@ -253,7 +255,9 @@ function Editor({ application, onClose }: { application: Application | null; onC
           <input
             type="checkbox"
             checked={form.allowImport}
-            onChange={(event) => set({ allowImport: event.target.checked })}
+            onChange={(event) =>
+              set({ allowImport: event.target.checked, decides: form.decides && event.target.checked })
+            }
           />
           Allow Imports
         </label>
@@ -281,9 +285,74 @@ function Editor({ application, onClose }: { application: Application | null; onC
             </small>
           </label>
         )}
+        {form.allowImport && form.kind === 'sonarr' && (
+          <>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={form.decides}
+                onChange={(event) => set({ decides: event.target.checked })}
+              />
+              Let Sonarr Choose
+            </label>
+            <small className="muted">
+              For automatic streams. Instead of downloading by itself, Harvestarr offers what it
+              finds to Sonarr like an indexer does, and Sonarr decides by its own rules.
+            </small>
+          </>
+        )}
+        {form.decides && !application?.decides && (
+          <Alert tone="info">Save, then open this again to see what to enter in Sonarr.</Alert>
+        )}
+        {form.decides && application?.decides && <Connection application={application} />}
       </form>
       {test.data && <Alert tone="success">Connected to version {test.data.version}</Alert>}
       {problem && <Alert tone="danger">{problem.message}</Alert>}
     </Modal>
+  );
+}
+
+function Connection({ application }: { application: Application }) {
+  const { data, error } = useQuery({
+    queryKey: ['connection', application.id],
+    queryFn: () =>
+      request<{ key: string; urlBase: string }>('GET', `application/${application.id}/connection`),
+    gcTime: 0,
+  });
+  if (error) {
+    return <Alert tone="danger">{error.message}</Alert>;
+  }
+  if (!data) {
+    return <Loading />;
+  }
+  return (
+    <section aria-label="What to enter in Sonarr">
+      <p>
+        <strong>Then in Sonarr</strong>, with <code>harvestarr</code> and <code>8790</code> as the
+        host and port where Sonarr reaches Harvestarr:
+      </p>
+      <ol>
+        <li>
+          Settings &gt; Download Clients: add <strong>SABnzbd</strong>. Under Advanced, set URL Base
+          to <code>{`${data.urlBase}/sabnzbd`}</code> and Client Priority to 50. Keep the category{' '}
+          <code>tv</code>.
+        </li>
+        <li>
+          Settings &gt; Indexers: add <strong>Newznab</strong> (Custom) with the URL{' '}
+          <code>{`http://harvestarr:8790${data.urlBase}/newznab`}</code>. Under Advanced, set Download
+          Client to the one you just added.
+        </li>
+      </ol>
+      <label className="field">
+        <span>API Key for Both</span>
+        <input readOnly value={data.key} onFocus={(event) => event.target.select()} />
+        <small>
+          Only for this. Turn Let Sonarr Choose off and on again for a new one
+        </small>
+      </label>
+      <Alert tone="warning">
+        Sonarr has to move the video, so it needs to be able to write to the staging folder.
+      </Alert>
+    </section>
   );
 }

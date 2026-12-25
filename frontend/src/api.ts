@@ -76,6 +76,7 @@ export interface Application {
   allowImport: boolean;
   allowManage: boolean;
   importPath: string | null;
+  decides: boolean; // whether it chooses videos itself
   lastSuccessAt: string | null;
   lastError: string | null;
 }
@@ -92,6 +93,7 @@ export interface ApplicationInput {
   allowImport: boolean;
   allowManage: boolean;
   importPath: string | null;
+  decides: boolean;
 }
 
 export interface Health {
@@ -731,6 +733,7 @@ export interface Download {
     | 'queued'
     | 'downloading'
     | 'importing'
+    | 'ready'
     | 'imported'
     | 'failed'
     | 'cancelled'
@@ -745,7 +748,7 @@ export interface Download {
 }
 
 export const isActive = (download: Download) =>
-  ['queued', 'downloading', 'importing'].includes(download.status);
+  ['queued', 'downloading', 'importing', 'ready'].includes(download.status);
 
 export const useDownloads = () =>
   useQuery({

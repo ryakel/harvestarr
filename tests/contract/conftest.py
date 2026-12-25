@@ -65,6 +65,7 @@ class RealApp:
         run: str,
         jobs: tuple[str, str, str],
         staging: Path | None = None,
+        writable: bool = False,
     ):
         self.kind = kind
         self.api_key = secrets.token_hex(16)
@@ -80,10 +81,11 @@ class RealApp:
         docker(
             "run", "-d", "--name", self.name, "--network", network,
             "-p", f"127.0.0.1::{PORTS[kind]}",
+            "--add-host", "host.docker.internal:host-gateway",
             "-e", f"{prefix}__AUTH__APIKEY={self.api_key}",
             "-e", f"{prefix}__AUTH__METHOD=External",
             "-e", f"{prefix}__SERVER__URLBASE={base}",
-            *(["-v", f"{staging}:/staging:ro"] if staging else []),
+            *(["-v", f"{staging}:/staging{'' if writable else ':ro'}"] if staging else []),
             IMAGES[kind],
         )  # fmt: skip
         self.root = f"http://{docker('port', self.name, str(PORTS[kind])).splitlines()[0]}"

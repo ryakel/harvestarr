@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 # A search takes a while to show up in the queue. Until then only we know about it.
 COOLDOWN = timedelta(minutes=10)
 FOLLOW_FOR = timedelta(hours=1)  # how long to ask how a search ended
-ACTIVE_DOWNLOAD = ("queued", "downloading", "importing")
+ACTIVE_DOWNLOAD = ("queued", "downloading", "importing", "ready")
 
 
 # The time is read each time a query runs, not when this module loads.
@@ -302,13 +302,18 @@ class Searcher:
         acquisition, evidence = queue.lookup(finding.upstream_id)
         if acquisition != "none":
             return evidence.value
-        expected = {
+        expected = Searcher.expected(finding)
+        return still_missing(client, application.kind, finding.upstream_id, expected, automatic)
+
+    @staticmethod
+    def expected(finding: Finding) -> dict:
+        """What the application must still say of an item for it to be the same one."""
+        return {
             "title": finding.title,
             "tmdb": finding.external_ids.get("tmdb"),
             "tvdb": finding.external_ids.get("tvdbEpisode"),
             "number": (finding.season, finding.episode),
         }
-        return still_missing(client, application.kind, finding.upstream_id, expected, automatic)
 
     def _search_one(self, client, application, finding, queue, automatic) -> Action:
         try:

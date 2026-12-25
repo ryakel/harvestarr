@@ -19,7 +19,7 @@ from ..core.settings import EDITABLE, Settings
 from ..database.models import Application, MediaGroup, Stream, StreamOptions, StreamService
 from ..streaming.config import full_url
 from . import cookies, general
-from .applications import ApplicationIn
+from .applications import ApplicationIn, new_application
 from .deps import ApiModel, Config, Db, not_in_demo
 from .general import DOMAIN, GeneralIn
 from .stream_settings import OptionsBody, ServiceIn, store_service
@@ -274,7 +274,7 @@ class Importer:
             return None
         if self.db.scalar(select(Application.id).where(Application.name == body.name)):
             body.name = "Sonarr (imported)"
-        application = Application(**body.model_dump())
+        application = new_application(body)
         self.db.add(application)
         self.db.flush()
         self.report.changes.append(f"Connect Sonarr at {body.base_url}")

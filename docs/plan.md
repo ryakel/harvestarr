@@ -38,7 +38,13 @@ Built, with what Stream Harvestarr can do: see [ADR 7](adr/0007-streaming.md) fo
 what changed. Automatic downloads are off until turned on for a stream. Movies can come from a stream too,
 but only on a click.
 
+## Phase 4: interoperability
+
+Built for Sonarr: it can use Harvestarr as an indexer and download client, see
+[ADR 4](adr/0004-interoperability.md). Radarr would mean movies without a click, so that needs the
+owner's decision first.
+
 ## Later
 
-Phase 4 interoperability (`docs/adr/0004`), Phase 5 Silo, AI matching and MCP, Phase 6
+Phase 5 Silo, AI matching and MCP, Phase 6
 production readiness, Phase 7 migration. Reading Stream Harvestarr's `config.yml` is done.

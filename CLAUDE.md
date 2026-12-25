@@ -12,6 +12,8 @@ Harvestarr reads Sonarr and Radarr, works out what is missing, and explains it.
 - **Four more, only on a click,** through `ManageClient` in `integrations/manage.py`: add a movie or
   series, remove one while keeping its files, turn an import list on or off, and unblock an item. Never delete a file. Adding any other write needs
   the owner's explicit go-ahead. See ADRs 5 to 8 and 10 in `docs/adr`.
+- **What Sonarr may choose** through `api/connect.py` obeys the same limits as an automatic download. Never
+  offer it for movies without the owner's explicit go-ahead. See ADR 4.
 - **A failed read is never an empty library.** Read everything first; only then call
   `reconcile()`. Anything incomplete raises `UpstreamError` and leaves the findings alone.
 - **Don't default load-bearing fields.** If `hasFile` or `monitored` is absent, the scan must fail.
@@ -63,6 +65,7 @@ After changing `database/models.py`, add a migration with the next number as `re
 | `backend/harvestarr/library.py` | Adding, removing and lists: recheck, record, send once |
 | `backend/harvestarr/releases.py` | Interactive search across sources |
 | `backend/harvestarr/streaming/` | Matching, yt-dlp, and the download worker |
+| `backend/harvestarr/api/connect.py` | Harvestarr as an indexer and download client for Sonarr |
 | `backend/harvestarr/requests.py` | Reads Seerr's requests, and works out what became of them |
 | `backend/harvestarr/notifications.py` | Messages to the user, sent from one background thread |
 | `backend/harvestarr/scheduler/` | One background thread |

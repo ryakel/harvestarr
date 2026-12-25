@@ -82,6 +82,9 @@ would change first. Stop Stream Harvestarr before you make streams automatic, or
    takes the first match for every monitored episode that is missing and has aired. Check with Test
    first: a wrong match would be imported as that episode.
 
+   Or leave the choice to Sonarr: turn on Let Sonarr Choose under Settings > Applications. Harvestarr then
+   offers what it finds, as an indexer does. [How to set it up](docs/settings.md#let-sonarr-choose).
+
 It does what Stream Harvestarr does, with the same matching rules. What differs is listed in
 [ADR 7](docs/adr/0007-streaming.md). For videos that need a login, add a
 cookies file under Settings > Streams, or enter a username and password for sites that take one. Only download what you
