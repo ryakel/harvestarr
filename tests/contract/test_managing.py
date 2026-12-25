@@ -57,6 +57,7 @@ def test_add_and_remove(kind, wanted, title, request):
         assert removal_problem(client, kind, found.id, key) is None
         client.remove(kind, found.id, block=True)
         docker("exec", app.name, "test", "-s", file)  # fails if it is gone
+        docker("exec", app.name, "rm", "-r", row["path"])  # or a later test would find it
         assert look_up_one(client, kind, wanted).id == 0
         with pytest.raises(NotFoundError if kind == "radarr" else UpstreamError):
             removal_problem(client, kind, found.id, key)
