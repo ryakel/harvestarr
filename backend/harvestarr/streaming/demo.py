@@ -31,6 +31,9 @@ class DemoSite:
             for number, title in enumerate(TITLES, start=1)
         ][:limit]
 
+    def lines(self, url: str, options: DownloadOptions) -> int:
+        return 720
+
     def download(
         self,
         url: str,

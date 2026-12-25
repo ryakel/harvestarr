@@ -68,6 +68,24 @@ fails with the path it tried.
 
 You can't change the folder while something is under way or kept in Activity > Queue.
 
+### Let Sonarr Choose
+
+By default, Harvestarr downloads the videos of automatic streams and has Sonarr import them. Instead, Sonarr can
+treat Harvestarr as one of its indexers and decide by its own rules, such as your quality profile.
+This is not available for Radarr.
+
+1. Mount the staging folder in Sonarr so that Sonarr **can write to it**. It moves the video, and the import fails
+   if it can't.
+2. In Harvestarr, under Settings > Applications, open Sonarr, turn on Let Sonarr Choose and save. Open it again to see
+   the addresses and the key for the next steps.
+3. In Sonarr, under Settings > Download Clients, add SABnzbd with that host, port, URL Base and key. Set
+   Client Priority to 50, so that nothing else goes there.
+4. In Sonarr, under Settings > Indexers, add Newznab (Custom) with that URL and key. Under Advanced, **set Download
+   Client to the one from step 3**. Otherwise Sonarr may send Harvestarr's videos to your real Usenet client.
+
+Sonarr sees what Harvestarr's last scan found, and checks every 15 minutes or so. Only streams set to
+Automatic are offered. Follow a download in either application's queue.
+
 ### Allowed Sites
 
 `youtube.com, youtu.be` by default. Streams can only use these sites and their subdomains, so

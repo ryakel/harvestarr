@@ -1,3 +1,4 @@
+import secrets
 from datetime import datetime
 from typing import Annotated, Literal
 
@@ -30,6 +31,12 @@ class ApplicationOut(ApiModel):
     allow_import: bool
     allow_manage: bool
     import_path: str | None
+    decides: bool = False  # whether it chooses videos itself, see connect.py
+
+
+class ConnectionOut(ApiModel):
+    key: str
+    url_base: str
 
 
 class ApplicationIn(ApiModel):
@@ -44,10 +51,13 @@ class ApplicationIn(ApiModel):
     allow_import: bool = False
     allow_manage: bool = False
     import_path: Annotated[str, Field(max_length=500)] | None = None
+    decides: bool = False
 
     @model_validator(mode="after")
     def _tidy_path(self):
         self.import_path = (self.import_path or "").strip() or None
+        if self.decides and (self.kind != "sonarr" or not self.allow_import):
+            raise ValueError("Only Sonarr can choose videos itself, and only with imports allowed")
         return self
 
 
@@ -57,6 +67,18 @@ class TestIn(ApplicationIn):
 
 class TestOut(ApiModel):
     version: str
+
+
+def _out(application: Application) -> ApplicationOut:
+    out = ApplicationOut.model_validate(application)
+    out.decides = application.connect_key is not None
+    return out
+
+
+def new_application(body: ApplicationIn) -> Application:
+    application = Application(**body.model_dump(exclude={"decides"}))
+    application.connect_key = secrets.token_hex(16) if body.decides else None
+    return application
 
 
 def _find(db: Db, application_id: int) -> Application:
@@ -88,7 +110,7 @@ def key_for(stored: Application | Source, body: ApplicationIn) -> str:
 @router.get("")
 def list_applications(db: Db) -> list[ApplicationOut]:
     rows = db.scalars(select(Application).order_by(Application.name))
-    return [ApplicationOut.model_validate(row) for row in rows]
+    return [_out(row) for row in rows]
 
 
 @router.post("", status_code=201, dependencies=[Depends(not_in_demo)])
@@ -96,11 +118,11 @@ def create(body: ApplicationIn, request: Request, db: Db) -> ApplicationOut:
     if not body.api_key:
         raise HTTPException(400, "Enter an API key")
     _check_name(db, body.name)
-    application = Application(**body.model_dump())
+    application = new_application(body)
     db.add(application)
     db.commit()
     request.app.state.scheduler.request([application.id])
-    return ApplicationOut.model_validate(application)
+    return _out(application)
 
 
 @router.put("/{application_id}", dependencies=[Depends(not_in_demo)])
@@ -118,9 +140,22 @@ def update(application_id: int, body: ApplicationIn, request: Request, db: Db) -
     application.allow_import = body.allow_import
     application.allow_manage = body.allow_manage
     application.import_path = body.import_path
+    if body.decides != (application.connect_key is not None):
+        application.connect_key = secrets.token_hex(16) if body.decides else None
     db.commit()
     request.app.state.scheduler.request([application.id])
-    return ApplicationOut.model_validate(application)
+    return _out(application)
+
+
+@router.get("/{application_id}/connection", dependencies=[Depends(not_in_demo)])
+def connection(application_id: int, request: Request, db: Db) -> ConnectionOut:
+    """What to enter in Sonarr, so that it can use Harvestarr."""
+    application = _find(db, application_id)
+    if application.connect_key is None:
+        raise HTTPException(404, f"{application.name} doesn't choose videos itself")
+    return ConnectionOut(
+        key=application.connect_key, url_base=request.app.state.environment.url_base
+    )
 
 
 @router.delete("/{application_id}", status_code=204, dependencies=[Depends(not_in_demo)])

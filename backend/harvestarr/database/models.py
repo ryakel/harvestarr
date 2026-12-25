@@ -57,6 +57,8 @@ class Application(Base):
     add_choices: Mapped[dict | None]
     # The staging folder as this application sees it, if that differs.
     import_path: Mapped[str | None]
+    # What it uses to reach us as an indexer and a download client. Empty while that is off.
+    connect_key: Mapped[str | None]
 
 
 class GeneralOptions(Base):
@@ -290,6 +292,23 @@ class Action(Base):
     automatic: Mapped[bool] = mapped_column(default=False, server_default=false())
 
 
+class Offer(Base):
+    """A video that an application may choose for an item, as if from an indexer."""
+
+    __tablename__ = "offers"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    finding_id: Mapped[int] = mapped_column(
+        ForeignKey("findings.id", ondelete="CASCADE"), unique=True
+    )
+    stream_id: Mapped[int] = mapped_column(ForeignKey("streams.id", ondelete="CASCADE"))
+    token: Mapped[str] = mapped_column(String(32), unique=True)
+    url: Mapped[str]
+    video_title: Mapped[str]
+    lines: Mapped[int]  # of the picture, such as 1080
+    created_at: Mapped[datetime]
+
+
 class Download(Base):
     """A video on its way from the site to the application."""
 
@@ -308,7 +327,11 @@ class Download(Base):
     attempts: Mapped[int] = mapped_column(default=1)
     kept: Mapped[bool] = mapped_column(default=False)  # its video awaits the user's decision
     folder: Mapped[str]  # its own folder inside the staging folder
+    # Whether the application chose it and imports it itself: "open" while it follows it, then
+    # "closed".
+    handed: Mapped[str | None] = mapped_column(String(8))
     # queued | downloading | importing, then imported | failed | cancelled | interrupted | unknown
+    # If handed, it is ready instead of importing.
     status: Mapped[str] = mapped_column(String(16), index=True)
     message: Mapped[str | None]
     created_at: Mapped[datetime]

@@ -29,20 +29,36 @@ from ..database.models import (
     Application,
     Download,
     Finding,
+    Offer,
     Stream,
     StreamOptions,
     StreamService,
 )
-from ..integrations.client import UpstreamError
-from ..integrations.imports import can_see, command_done, has_our_file, join, review
+from ..integrations.client import NotFoundError, UpstreamError
+from ..integrations.imports import (
+    can_see,
+    command_done,
+    has_file,
+    has_our_file,
+    join,
+    review,
+)
 from ..integrations.search import (
     SearchClient,
     UnknownOutcomeError,
     open_for_search,
     search_running,
+    still_missing,
 )
 from .config import StreamConfig, resolve
-from .site import DownloadOptions, StoppedError, StreamError, Video, file_name
+from .site import (
+    DownloadOptions,
+    StoppedError,
+    StreamError,
+    Video,
+    file_name,
+    picture_lines,
+)
 from .videos import plausible
 
 logger = logging.getLogger(__name__)
@@ -56,6 +72,8 @@ class RefusedError(Exception):
 
 class Downloading(Protocol):
     def paused_for(self) -> float: ...
+
+    def lines(self, url: str, options: DownloadOptions) -> int: ...
 
     def download(
         self,
@@ -84,15 +102,15 @@ def probe(path: Path) -> tuple[float, int]:
         raise StreamError("The download is not a readable video") from error
     if "audio" not in kinds:
         raise StreamError("The download has no sound")
-    # A wide film is 1080p even when it is only 800 lines high.
-    return length, max(height, round(width * 9 / 16))
+    return length, picture_lines(width, height)
+
+
+def resolution(lines: int) -> int:
+    return next((step for step in (2160, 1080, 720) if lines > step * 0.8), 480)
 
 
 def quality_name(lines: int) -> str:
-    for step in (2160, 1080, 720):
-        if lines > step * 0.8:
-            return f"WEBDL-{step}p"
-    return "WEBDL-480p"
+    return f"WEBDL-{resolution(lines)}p"
 
 
 class Downloader:
@@ -133,6 +151,10 @@ class Downloader:
     def searcher(self) -> Searcher:
         return self._searcher
 
+    @property
+    def site(self) -> Downloading:
+        return self._site
+
     # For the API
 
     def start(
@@ -142,6 +164,7 @@ class Downloader:
         video: Video,
         automatic: bool = False,
         attempts: int = 1,
+        handed: bool = False,
     ) -> Download:
         with self._searcher.lock:
             with self._sessions() as session:
@@ -163,6 +186,7 @@ class Downloader:
                 automatic=automatic,
                 attempts=attempts,
                 folder=f"harvestarr-{secrets.token_hex(8)}",
+                handed="open" if handed else None,
                 status="queued",
                 created_at=utcnow(),
             )
@@ -184,7 +208,7 @@ class Downloader:
             return self._progress if self._current == download_id else None
 
     def cancel(self, download_id: int) -> bool:
-        """Stop it, unless it may already be being imported."""
+        """Stop it, unless we may already be having it imported."""
         with self._sessions.begin() as session:
             queued = session.execute(
                 update(Download)
@@ -195,10 +219,58 @@ class Downloader:
                 return True
         with self._lock, self._sessions() as session:
             row = session.get(Download, download_id)
-            if row is None or row.status != "downloading":
+            if row is not None and row.status == "downloading":
+                self._cancelled.add(download_id)
+                return True
+        with self._sessions.begin() as session:
+            row = session.get(Download, download_id)
+            if row is None or row.status != "ready":
                 return False
-            self._cancelled.add(download_id)
+            row.status, row.finished_at = "cancelled", utcnow()
+            self._delete_folder(row.folder)
         return True
+
+    def let_go(self, download_id: int) -> None:
+        """The application is done with a download it chose, or no longer wants it."""
+        with self._sessions.begin() as session:
+            row = session.get(Download, download_id)
+            if row is None or row.handed is None:
+                return
+            row.handed = "closed"
+            status = row.status
+        if status in ("queued", "downloading"):
+            self.cancel(download_id)
+        self._wake.set()
+
+    def _settle(self) -> None:
+        """Find out what became of the videos that the application has let go of."""
+        with self._sessions() as session:
+            rows = session.scalars(
+                select(Download).where(Download.status == "ready", Download.handed == "closed")
+            ).all()
+        for row in rows:
+            status, message, application_id = "unknown", None, None
+            try:
+                with self._sessions() as session:
+                    finding, application = self._load(session, row.finding_id)
+                application_id = application.id
+                with self._client_factory(application) as client:
+                    arrived = has_file(client, application.kind, finding.upstream_id)
+                status = "imported" if arrived else "cancelled"
+                if not arrived:
+                    message = f"{application.name} removed it without importing it"
+            except RefusedError as error:
+                message = str(error)
+            except NotFoundError:
+                message = f"It is no longer in {row.application_name}"
+            except UpstreamError as error:
+                logger.info("Can't tell yet what became of %s: %s", row.title, error)
+                continue
+            self._delete_folder(row.folder)
+            self._set(row.id, status, message)
+            if status == "imported":
+                self._imported(application_id)
+            self._finished(row.id)
 
     def _commit_to_import(self, download_id: int) -> None:
         """From here on it can't be cancelled. Raises if it just was."""
@@ -206,6 +278,13 @@ class Downloader:
             if download_id in self._cancelled or self._stopping.is_set():
                 raise StoppedError
             self._set(download_id, "importing", None)
+
+    def _make_ready(self, download_id: int) -> None:
+        """Let the application have it. Raises if it was just cancelled."""
+        with self._lock:
+            if download_id in self._cancelled or self._stopping.is_set():
+                raise StoppedError
+            self._set(download_id, "ready", None)
 
     def remove(self, download_id: int) -> bool:
         """Forget a finished download, and delete our copy of its video."""
@@ -250,15 +329,24 @@ class Downloader:
         while not self._stopping.is_set():
             self._wake.clear()
             try:
+                self._settle()
                 with self._turn() as mine:
                     worked = mine and self.work()
             except Exception:
                 logger.exception("Download pass failed; trying again shortly")
                 worked = False
             if worked:
-                self._stopping.wait(random.uniform(*self._pause) + self._delay())  # noqa: S311
+                self._rest(random.uniform(*self._pause) + self._delay())  # noqa: S311
             else:
                 self._wake.wait(timeout=60)
+
+    def _rest(self, seconds: float) -> None:
+        """Leave the site alone for a while, but not the applications."""
+        deadline = time.monotonic() + seconds
+        while not self._stopping.is_set() and (left := deadline - time.monotonic()) > 0:
+            if self._wake.wait(left):
+                self._wake.clear()
+                self._settle()
 
     def _delay(self) -> int:
         with self._sessions() as session:
@@ -319,12 +407,15 @@ class Downloader:
             status, message = "failed", f"{type(error).__name__}: {error}"
         if not keep:
             self._delete_folder(row.folder)
-        self._set(download_id, status, message, keep)
+        # What is ready may already be on its way out, so don't touch it again.
+        if status != "ready":
+            self._set(download_id, status, message, keep)
         with self._lock:
             self._current = None
             self._cancelled.discard(download_id)
         logger.info("Download for %s: %s", row.title, status)
-        self._finished(download_id)
+        if status != "ready":
+            self._finished(download_id)
         return True
 
     def _claim(self, download_id: int) -> bool:
@@ -361,7 +452,7 @@ class Downloader:
             raise RefusedError(f"Can't write to {self.staging}: {error.strerror}") from error
         theirs = join(application.import_path or str(self.staging), row.folder)
         with self._client_factory(application) as client:
-            self._check(client, application, finding, row.automatic)
+            self._check(client, application, finding, row)
             if not can_see(client, theirs, name):
                 raise RefusedError(
                     f"{application.name} can't see the staging folder at {theirs}. "
@@ -377,9 +468,14 @@ class Downloader:
         runtime = finding.runtime if finding.kind == "movie" else None
         video = self._validate(folder, name, expected, runtime)
 
+        if row.handed:
+            with self._client_factory(application) as client:
+                self._check(client, application, finding, row)
+            self._make_ready(row.id)
+            return "ready", None, True
         with self._client_factory(application) as client:
             try:
-                self._check(client, application, finding, row.automatic)
+                self._check(client, application, finding, row)
                 size = video.stat().st_size
                 file, reason = review(
                     client,
@@ -409,7 +505,7 @@ class Downloader:
         return status, f"{action.message}. The video is kept in {row.folder}", True
 
     def _check(
-        self, client: SearchClient, application: Application, finding: Finding, automatic: bool
+        self, client: SearchClient, application: Application, finding: Finding, row: Download
     ) -> None:
         """Raise unless it still needs a file, going by the application's own word."""
         with self._sessions() as session:
@@ -418,8 +514,18 @@ class Downloader:
                 raise RefusedError(f"Imports are turned off for {application.name}")
         if reason := self._searcher.out_of_scope(finding):
             raise RefusedError(reason)
+        if row.handed:
+            if fresh.connect_key is None:
+                raise RefusedError(f"{application.name} no longer chooses videos itself")
+            # Its queue already has this very download, and the search that chose it may still run.
+            expected = self._searcher.expected(finding)
+            reason = still_missing(client, application.kind, finding.upstream_id, expected, True)
+            if reason:
+                raise RefusedError(reason)
+            return
         queue = open_for_search(client, application.kind)
-        if reason := self._searcher.live_refusal(client, application, finding, queue, automatic):
+        reason = self._searcher.live_refusal(client, application, finding, queue, row.automatic)
+        if reason:
             raise RefusedError(reason)
         if search_running(client, application.kind, finding.upstream_id):
             raise RefusedError(f"{application.name} is searching for it")
@@ -492,6 +598,9 @@ class Downloader:
     def _set(self, download_id: int, status: str, message: str | None, kept: bool = False) -> None:
         with self._sessions.begin() as session:
             row = session.get(Download, download_id)
+            if row.handed and status != "ready":
+                # Sonarr refuses one that failed for good. A later attempt has to be a new offer.
+                session.execute(delete(Offer).where(Offer.finding_id == row.finding_id))
             row.status, row.kept = status, kept
             row.message = redact(message) if message else None
             row.finished_at = None if status in ACTIVE_DOWNLOAD else utcnow()

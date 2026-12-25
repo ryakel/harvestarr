@@ -16,6 +16,7 @@ from .api import (
     actions,
     applications,
     auth,
+    connect,
     cookies,
     downloads,
     general,
@@ -228,6 +229,7 @@ def create_app(settings: Settings | None = None, site=None) -> FastAPI:
         raise HTTPException(404, "No such endpoint")
 
     app.include_router(system.probes, prefix=base)
+    app.include_router(connect.router, prefix=base)
     app.include_router(api, prefix=base)
     _serve_frontend(app, base, settings.static_dir or DEFAULT_STATIC)
     return app

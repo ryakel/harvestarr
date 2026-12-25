@@ -61,6 +61,11 @@ class DownloadOptions:
     access: Access = Access()
 
 
+def picture_lines(width: int, height: int) -> int:
+    """A wide film is 1080p even when it is only 800 lines high."""
+    return max(height, round(width * 9 / 16))
+
+
 def check_url(url: str, domains: list[str]) -> str:
     """Return the URL if it is an https page on an allowed site, or raise ValueError."""
     parts = urllib.parse.urlsplit(url.strip())
@@ -220,6 +225,31 @@ class YtDlp:
         if info is None or info.get("entries") is not None:
             raise StreamError("This is not a single video")
         return info.get("duration")
+
+    def lines(self, url: str, options: DownloadOptions) -> int:
+        """Return the height of the picture a download would get, without downloading it."""
+        self._check(url)
+        settings = self._options(options.access) | {
+            "format": options.format or self._site_options().default_format,
+            "noplaylist": True,
+            "playlistend": 1,
+        }
+
+        def look() -> dict | None:
+            with self._open(settings) as ydl:
+                return ydl.extract_info(url, download=False)
+
+        info = self._ask(look, options.access)
+        if info is None or info.get("entries") is not None:
+            raise StreamError("This is not a single video")
+        if info.get("live_status") in ("is_live", "is_upcoming", "post_live"):
+            raise StreamError("It is a live stream")
+        chosen = info.get("requested_formats") or [info]
+        sizes = [(part.get("width") or 0, part.get("height") or 0) for part in chosen]
+        lines = max(picture_lines(width, height) for width, height in sizes)
+        if not lines:
+            raise StreamError("The site does not say how large the picture is")
+        return lines
 
     def _check(self, url: str) -> None:
         try:

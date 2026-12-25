@@ -118,6 +118,14 @@ def command_done(client: ArrClient, command_id: int) -> bool:
     return command.status == "completed"
 
 
+def has_file(client: ArrClient, kind: str, upstream_id: int) -> bool:
+    if kind == "radarr":
+        [movie] = parse_list(Movie, [client.get(f"api/v3/movie/{upstream_id}")], "movie")
+        return movie.owned
+    [episode] = parse_list(Episode, [client.get(f"api/v3/episode/{upstream_id}")], "episode")
+    return episode.has_file
+
+
 def has_our_file(client: ArrClient, kind: str, upstream_id: int, size: int) -> bool:
     if kind == "radarr":
         [movie] = parse_list(Movie, [client.get(f"api/v3/movie/{upstream_id}")], "movie")

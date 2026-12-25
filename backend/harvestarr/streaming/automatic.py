@@ -5,11 +5,12 @@ user picked. For indexers, Sonarr is asked to search, and does everything else.
 """
 
 import logging
+import secrets
 import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from ..actions import ACTIVE_DOWNLOAD, blocked, excluded
@@ -19,13 +20,14 @@ from ..database.models import (
     Application,
     Download,
     Finding,
+    Offer,
     Stream,
     StreamOptions,
     StreamService,
 )
 from .config import StreamConfig, resolve
 from .downloads import Downloader, RefusedError
-from .site import StreamError, Video
+from .site import DownloadOptions, StreamError, Video
 from .videos import Videos
 
 logger = logging.getLogger(__name__)
@@ -33,6 +35,7 @@ LONGEST_WAIT_HOURS = 24
 SEARCH_TIME = timedelta(hours=1)  # for a search to put something in the queue
 ASK_AGAIN = timedelta(days=30)
 MAX_SEARCHES = 5  # in one pass, because indexers limit how much they can be asked
+MAX_OFFERS = 20  # new ones in one pass, because each means opening a video's page
 
 
 @dataclass
@@ -41,7 +44,9 @@ class Pass:
 
     options: StreamOptions
     may_ask: bool  # whether Sonarr may be asked to search without a click
+    decides: bool = False  # whether Sonarr chooses, instead of us downloading at once
     searches: int = 0
+    offers: int = 0
     failed: dict[int, str] = field(default_factory=dict)  # streams not usable this time
     remarks: dict[int, str] = field(default_factory=dict)  # usable, but not without a remark
 
@@ -64,6 +69,10 @@ def may_try(last: Download | None) -> bool:
         return False
     wait = min(2 ** (last.attempts - 1), LONGEST_WAIT_HOURS)
     return last.finished_at + timedelta(hours=wait) <= utcnow()
+
+
+def next_attempt(last: Download | None) -> int:
+    return last.attempts + 1 if last and last.status != "imported" else 1
 
 
 class Automatic:
@@ -117,9 +126,9 @@ class Automatic:
             options = session.scalar(select(StreamOptions)) or StreamOptions(
                 prefer="streams", head_start_hours=24, auto_search=False
             )
-            allowed = session.scalar(
-                select(Application.allow_search).where(Application.id == application_id)
-            )
+            application = session.get(Application, application_id)
+            if application is None:
+                return 0
             streams: dict[str, list[tuple[Stream, StreamConfig]]] = {}
             for stream, service in session.execute(
                 select(Stream, StreamService)
@@ -147,7 +156,8 @@ class Automatic:
                 )
                 .order_by(Finding.sort_title, Finding.season, Finding.episode)
             ).all()
-        turn = Pass(options, may_ask=bool(options.auto_search and allowed))
+        turn = Pass(options, may_ask=options.auto_search and application.allow_search)
+        turn.decides = application.connect_key is not None
         queued = 0
         for finding in wanted:
             if self._stopping.is_set():
@@ -224,7 +234,11 @@ class Automatic:
                 self._ask(finding, turn)
             return False
         stream_id, video = choice
-        attempts = last.attempts + 1 if last and last.status != "imported" else 1
+        if turn.decides:
+            config = next(config for stream, config in streams if stream.id == stream_id)
+            self._offer(finding, stream_id, config, video, turn)
+            return False
+        attempts = next_attempt(last)
         try:
             self._downloader.start(finding.id, stream_id, video, automatic=True, attempts=attempts)
         except RefusedError as error:
@@ -256,6 +270,38 @@ class Automatic:
         if asked is None:
             return "ask"
         return "stream" if asked + SEARCH_TIME <= now else "wait"
+
+    def _offer(
+        self, finding: Finding, stream_id: int, config: StreamConfig, video: Video, turn: Pass
+    ) -> None:
+        """List it for Sonarr, which decides whether to take it. See connect.py."""
+        with self._sessions() as session:
+            known = session.scalar(select(Offer).where(Offer.finding_id == finding.id))
+        if known and (known.url, known.stream_id) == (video.url, stream_id):
+            return
+        if turn.offers >= MAX_OFFERS:
+            return
+        turn.offers += 1
+        try:
+            lines = self._downloader.site.lines(
+                video.url, DownloadOptions(config.format, access=config.access)
+            )
+        except StreamError as error:
+            turn.remarks[stream_id] = f'"{video.title}" can\'t be offered: {error}'
+            return
+        with self._sessions.begin() as session:
+            session.execute(delete(Offer).where(Offer.finding_id == finding.id))
+            session.add(
+                Offer(
+                    finding_id=finding.id,
+                    stream_id=stream_id,
+                    token=secrets.token_hex(16),
+                    url=video.url,
+                    video_title=video.title,
+                    lines=lines,
+                    created_at=utcnow(),
+                )
+            )
 
     def _ask(self, finding: Finding, turn: Pass) -> None:
         """Have Sonarr search its indexers. Which release to take, and how, is up to Sonarr."""
