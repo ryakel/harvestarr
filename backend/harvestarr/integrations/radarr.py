@@ -177,7 +177,7 @@ def _untracked_finding(
     explanation = f"Part of {collection.title}, but Radarr does not track it."
     if movie.is_excluded:
         evidence.append(Evidence("Exclusions", "On Radarr's exclusion list", "warning"))
-        explanation += " It is on Radarr's exclusion list, so Radarr will not add it."
+        explanation += " It is on Radarr's exclusion list, so its lists will not add it."
     return FindingDraft(
         key=f"tmdb:{movie.tmdb_id}" if "tmdb" in ids else f"collection:{movie.title}",
         kind="movie",

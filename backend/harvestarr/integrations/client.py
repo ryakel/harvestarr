@@ -3,7 +3,8 @@
 Two promises live here so nothing above has to remember them:
 
 * No request can change upstream state. ``ReadOnlyTransport`` refuses anything
-  but GET, whatever the caller does. ``search.py`` has the one exception.
+  but GET, whatever the caller does. The exceptions are in
+  ``search.py`` and ``manage.py``.
 * Anything short of a well-formed answer raises ``UpstreamError``. A caller
   never sees an empty list that really meant "the request failed".
 """

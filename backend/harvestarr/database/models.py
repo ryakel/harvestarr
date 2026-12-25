@@ -51,6 +51,10 @@ class Application(Base):
     allow_search: Mapped[bool] = mapped_column(default=False, server_default=false())
     # Whether a user may have it import videos that Harvestarr downloaded.
     allow_import: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # Whether a user may add things to it and remove them.
+    allow_manage: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # What the user chose the last time they added something: profileId, folder and monitor.
+    add_choices: Mapped[dict | None]
     # The staging folder as this application sees it, if that differs.
     import_path: Mapped[str | None]
 
@@ -273,7 +277,8 @@ class Action(Base):
     application_name: Mapped[str]
     finding_key: Mapped[str]
     title: Mapped[str]
-    kind: Mapped[str] = mapped_column(String(16))  # search | grab | import
+    kind: Mapped[str] = mapped_column(String(16))
+    # search | grab | import | add | remove | list | unblock
     status: Mapped[str] = mapped_column(String(16))  # sending | sent | refused | failed | unknown
     release_title: Mapped[str | None]  # for a grab or an import
     message: Mapped[str | None]

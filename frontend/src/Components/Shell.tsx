@@ -68,6 +68,7 @@ function useSections(): Section[] {
       children: [
         { title: 'Movies', to: '/library/movies' },
         { title: 'Series', to: '/library/series' },
+        { title: 'Lists', to: '/library/lists' },
       ],
     },
     { title: 'Calendar', icon: faCalendarDays, prefix: '/calendar', children: [] },

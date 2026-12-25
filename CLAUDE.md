@@ -8,8 +8,10 @@ Harvestarr reads Sonarr and Radarr, works out what is missing, and explains it.
 - **Three permitted upstream writes,** through `SearchClient` in
   `integrations/search.py`: search for one item, hand over one release the user picked, and have
   Sonarr or Radarr import one video. A user starts each one, except for series with a stream that they set to
-  automatic: imports, and searches if they turned those on too. Movies are never automatic. Scans use `ArrClient`, which can only GET. Adding any
-  other write needs the owner's explicit go-ahead. See ADRs 5 to 8 in `docs/adr`.
+  automatic: imports, and searches if they turned those on too. Movies are never automatic. Scans use `ArrClient`, which can only GET.
+- **Four more, only on a click,** through `ManageClient` in `integrations/manage.py`: add a movie or
+  series, remove one while keeping its files, turn an import list on or off, and unblock an item. Never delete a file. Adding any other write needs
+  the owner's explicit go-ahead. See ADRs 5 to 8 and 10 in `docs/adr`.
 - **A failed read is never an empty library.** Read everything first; only then call
   `reconcile()`. Anything incomplete raises `UpstreamError` and leaves the findings alone.
 - **Don't default load-bearing fields.** If `hasFile` or `monitored` is absent, the scan must fail.
@@ -58,6 +60,7 @@ After changing `database/models.py`, add a migration with the next number as `re
 | `backend/harvestarr/discovery/types.py` | The contract between adapters and everything else |
 | `backend/harvestarr/discovery/scan.py`, `reconcile.py` | One scan, and how it updates findings |
 | `backend/harvestarr/actions.py` | Searches and grabs: recheck, record, send once |
+| `backend/harvestarr/library.py` | Adding, removing and lists: recheck, record, send once |
 | `backend/harvestarr/releases.py` | Interactive search across sources |
 | `backend/harvestarr/streaming/` | Matching, yt-dlp, and the download worker |
 | `backend/harvestarr/requests.py` | Reads Seerr's requests, and works out what became of them |
@@ -80,6 +83,9 @@ Learned from the Sonarr and Radarr source and from running them. Details in `doc
   five minutes to say so; the log says so at once. `read_queue` checks both.
 - Past the last page, the queue repeats an earlier page.
 - Overseerr and Jellyseerr answer 400 to a parameter they don't know, and all three a wrong key with 403.
+- Sonarr answers 500 to a series that doesn't exist, in `DELETE`. Radarr answers 404.
+- An import list's `fields` can hold keys, and Sonarr shows them. Never pass them on.
+- To block what you delete, Radarr wants `addImportExclusion` and Sonarr `addImportListExclusion`.
 - Seerr's `displayName` can be an email address. Its key can change anything, so only use `SeerrClient`.
 - Null fields are omitted, and an undated episode has no `airDateUtc` at all.
 - Sonarr's `wanted/missing?monitored=false` means "something is unmonitored", not "all".

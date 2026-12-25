@@ -20,6 +20,7 @@ export interface Finding {
   kind: 'movie' | 'episode';
   groupKey: string | null;
   groupTitle: string | null;
+  externalIds: Record<string, string | number>;
   title: string;
   year: number | null;
   season: number | null;
@@ -73,6 +74,7 @@ export interface Application {
   version: string | null;
   allowSearch: boolean;
   allowImport: boolean;
+  allowManage: boolean;
   importPath: string | null;
   lastSuccessAt: string | null;
   lastError: string | null;
@@ -88,6 +90,7 @@ export interface ApplicationInput {
   enabled: boolean;
   allowSearch: boolean;
   allowImport: boolean;
+  allowManage: boolean;
   importPath: string | null;
 }
 
@@ -127,7 +130,7 @@ export interface Action {
   id: number;
   applicationName: string;
   title: string;
-  kind: 'search' | 'grab' | 'import';
+  kind: 'search' | 'grab' | 'import' | 'add' | 'remove' | 'list' | 'unblock';
   automatic: boolean;
   releaseTitle: string | null;
   status: 'sending' | 'sent' | 'refused' | 'failed' | 'unknown';
@@ -277,6 +280,76 @@ export const useLibraryItem = (id: number) =>
     queryKey: ['library', 'item', id],
     queryFn: () => get<{ item: LibraryItem; findings: Finding[] }>(`library/${id}`),
   });
+
+/** Something that can be added to Radarr or Sonarr. */
+export interface Found {
+  externalId: number;
+  title: string;
+  year: number | null;
+  overview: string | null;
+  inLibrary: boolean;
+}
+
+export interface AddChoices {
+  profiles: { id: number; name: string }[];
+  folders: string[];
+  profileId: number | null;
+  folder: string | null;
+  monitor: string;
+}
+
+export const useLookup = (applicationId: number, term: string) =>
+  useQuery({
+    queryKey: ['releases', 'lookup', applicationId, term],
+    queryFn: () =>
+      get<Found[]>(
+        `library/lookup?${new URLSearchParams({ applicationId: String(applicationId), term })}`
+      ),
+    enabled: term !== '',
+  });
+
+export const useAddChoices = (applicationId: number) =>
+  useQuery({
+    queryKey: ['releases', 'choices', applicationId],
+    queryFn: () => get<AddChoices>(`library/choices?applicationId=${applicationId}`),
+  });
+
+/** The applications of a kind that things can be added to and removed from. */
+export const useManaged = (kind: 'sonarr' | 'radarr') =>
+  useApplications().data?.filter(
+    (app) => app.kind === kind && app.enabled && app.allowManage
+  ) ?? [];
+
+export interface ImportList {
+  id: number;
+  name: string;
+  source: string;
+  folder: string | null;
+  on: boolean;
+  onlySuggests: boolean;
+}
+
+/** Something that lists may not add. */
+export interface Blocked {
+  id: number;
+  externalId: number;
+  name: string;
+}
+
+export interface ApplicationLists {
+  applicationId: number;
+  applicationName: string;
+  kind: 'sonarr' | 'radarr';
+  canChange: boolean;
+  link: string;
+  error: string | null;
+  syncLevel: string;
+  lists: ImportList[];
+  blocked: Blocked[];
+}
+
+export const useLists = () =>
+  useQuery({ queryKey: ['lists'], queryFn: () => get<ApplicationLists[]>('list') });
 
 export interface SeerrConnection {
   baseUrl: string;

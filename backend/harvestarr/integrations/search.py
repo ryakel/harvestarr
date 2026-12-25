@@ -1,4 +1,6 @@
-"""The only code that can ask an application to do something.
+"""The only code that can ask an application to do something with what it tracks.
+
+To add or remove something, see ``manage.py``.
 
 It can start a search for one item, hand over one release the user picked, or have it
 import one video for one episode or movie.
@@ -111,7 +113,9 @@ class SearchClient(ArrClient):
     def start_search(self, kind: str, upstream_id: int) -> int | None:
         """Return the id to follow it by, if there is one."""
         name, field = COMMANDS[kind]
-        response = self._send_once("api/v3/command", {"name": name, field: [upstream_id]})
+        response = send_once(
+            self._http, "POST", "api/v3/command", json={"name": name, field: [upstream_id]}
+        )
         try:
             return int(response.json()["id"])
         except ValueError, KeyError, TypeError:
@@ -119,9 +123,11 @@ class SearchClient(ArrClient):
 
     def push_release(self, release: Release) -> tuple[bool, str]:
         """Hand over a release. Return whether it was taken, and what was said about it."""
-        response = self._send_once(
+        response = send_once(
+            self._http,
+            "POST",
             "api/v3/release/push",
-            {
+            json={
                 "title": release.title,
                 "protocol": release.protocol,
                 "publishDate": release.published_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -145,32 +151,33 @@ class SearchClient(ArrClient):
 
     def start_import(self, file: dict) -> int:
         """Have the application copy a file into its library. Return the id of the command."""
-        response = self._send_once(
-            "api/v3/command", {"name": "ManualImport", "importMode": "copy", "files": [file]}
+        response = send_once(
+            self._http,
+            "POST",
+            "api/v3/command",
+            json={"name": "ManualImport", "importMode": "copy", "files": [file]},
         )
         try:
             return int(response.json()["id"])
         except (ValueError, KeyError, TypeError) as error:
             raise UnknownOutcomeError("The reply made no sense, so it may be importing") from error
 
-    def _send_once(self, path: str, body: dict) -> httpx2.Response:
-        """Never retried, because a lost reply may hide a success."""
-        try:
-            response = self._http.post(path, json=body)
-        except (httpx2.ConnectError, httpx2.ConnectTimeout) as error:
-            raise UpstreamError(f"Could not connect: {redact(error)}") from error
-        except httpx2.HTTPError as error:
-            raise UnknownOutcomeError(
-                f"No reply, so it may or may not have started: "
-                f"{redact(error) or type(error).__name__}"
-            ) from error
-        if response.status_code >= 500:
-            raise UnknownOutcomeError(
-                f"HTTP {response.status_code}, so it may or may not have started"
-            )
-        if not response.is_success:
-            raise UpstreamError(f"The request was rejected with HTTP {response.status_code}")
-        return response
+
+def send_once(http: httpx2.Client, method: str, path: str, **content) -> httpx2.Response:
+    """Never retried, because a lost reply may hide a success."""
+    try:
+        response = http.request(method, path, **content)
+    except (httpx2.ConnectError, httpx2.ConnectTimeout) as error:
+        raise UpstreamError(f"Could not connect: {redact(error)}") from error
+    except httpx2.HTTPError as error:
+        raise UnknownOutcomeError(
+            f"No reply, so it may or may not have started: {redact(error) or type(error).__name__}"
+        ) from error
+    if response.status_code >= 500:
+        raise UnknownOutcomeError(f"HTTP {response.status_code}, so it may or may not have started")
+    if not response.is_success:
+        raise UpstreamError(f"The request was rejected with HTTP {response.status_code}")
+    return response
 
 
 def open_for_search(client: SearchClient, kind: str) -> QueueView:

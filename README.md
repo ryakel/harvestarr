@@ -13,6 +13,9 @@ searches, grabs or imports. It never deletes anything in them, or changes what i
 - **Requests**: connect Seerr (formerly Overseerr) to see who asked for a missing item, and which requests never arrived,
   such as one that was approved but isn't in Radarr. Harvestarr only reads from Seerr
 - **Why?**: every item shows what was checked, what is uncertain and what you can do next
+- **Add and remove**: once you allow it, add movies and series to Radarr and Sonarr, or the rest of a
+  collection, and remove them. Your files are never deleted
+- **Lists**: see every import list in one place, turn one on or off, and unblock titles
 - **Links**: open an item in Sonarr or Radarr, or Radarr's page for adding a movie it doesn't track
 - **Search**: once you allow it for an application, have Sonarr or Radarr look for an item.
   Harvestarr first rechecks the item and the queue, and lists every attempt in History

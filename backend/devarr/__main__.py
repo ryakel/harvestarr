@@ -26,6 +26,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from .data import radarr_library, sonarr_library
 from .imports import add_import_routes
+from .manage import add_manage_routes
 from .posters import draw
 from .releases import add_prowlarr, add_release_routes
 from .seerr import add_seerr, seerr_library
@@ -98,6 +99,7 @@ def create(kind: str, api_key: str = "demo", root: str = "/staging") -> FastAPI:
 
     add_release_routes(app, kind, library)
     add_import_routes(app, library, root)
+    add_manage_routes(app, kind, library)
 
     @app.get("/api/v3/system/status")
     def status() -> dict:

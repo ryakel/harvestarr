@@ -11,6 +11,7 @@ import { ApiError, urlBase, useSession } from './api';
 import { Alert, Loading } from './Components/ui';
 import { Shell } from './Components/Shell';
 import { Library } from './Library/Library';
+import { Lists } from './Library/Lists';
 import { Login } from './Login';
 import { History } from './Activity/History';
 import { Queue } from './Activity/Queue';
@@ -63,6 +64,7 @@ function App() {
         <Route path="/wanted/requests" element={<Requests />} />
         <Route path="/library/movies" element={<Library key="movie" kind="movie" />} />
         <Route path="/library/series" element={<Library key="series" kind="series" />} />
+        <Route path="/library/lists" element={<Lists />} />
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/activity/queue" element={<Queue />} />
         <Route path="/activity/history" element={<History />} />
