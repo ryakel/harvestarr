@@ -66,11 +66,25 @@ def picture_lines(width: int, height: int) -> int:
     return max(height, round(width * 9 / 16))
 
 
+_HOST_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+
+
 def check_url(url: str, domains: list[str]) -> str:
     """Return the URL if it is an https page on an allowed site, or raise ValueError."""
-    parts = urllib.parse.urlsplit(url.strip())
+    url = url.strip()
+    # urlsplit drops tabs and newlines before parsing, and keeps a backslash in the host, where
+    # other parsers end the host. Either way the site checked would not be the site opened.
+    if any(char.isspace() or not char.isprintable() for char in url):
+        raise ValueError("The address must not contain spaces or control characters")
+    parts = urllib.parse.urlsplit(url)
     if parts.scheme != "https" or not parts.hostname:
         raise ValueError("Enter a full https:// address")
+    if (
+        not parts.netloc.isascii()
+        or len(parts.hostname) > 253
+        or not all(_HOST_LABEL.fullmatch(label) for label in parts.hostname.split("."))
+    ):
+        raise ValueError("The address's site must be a plain domain name")
     if parts.username or parts.password or parts.port not in (None, 443):
         raise ValueError("The address must not contain a login or a port")
     if not any(parts.hostname == d or parts.hostname.endswith(f".{d}") for d in domains):
@@ -78,7 +92,7 @@ def check_url(url: str, domains: list[str]) -> str:
             f"{parts.hostname} is not an allowed site. Allowed: {', '.join(domains)}. "
             "Settings > General changes this"
         )
-    return url.strip()
+    return url
 
 
 def check_format(text: str) -> str:
