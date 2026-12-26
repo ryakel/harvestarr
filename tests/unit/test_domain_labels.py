@@ -55,7 +55,7 @@ class DownloadDestination(TestCase):
         self.downloader = self.enterContext(patch("harvestarr.streaming.site.yt_dlp.YoutubeDL"))
 
     def test_refused_address_never_opens_the_downloader(self):
-        for host in ("news_feed.videos.example", "other.example"):
+        for host in ("news_feed.videos.example", "other.example", "[v1.videos.example]"):
             with self.subTest(host=host):
                 with self.assertRaises(StreamError):
                     self.site.download(

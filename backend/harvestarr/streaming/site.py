@@ -81,6 +81,7 @@ def check_url(url: str, domains: list[str]) -> str:
         raise ValueError("Enter a full https:// address")
     if (
         not parts.netloc.isascii()
+        or "[" in parts.netloc
         or len(parts.hostname) > 253
         or not all(_HOST_LABEL.fullmatch(label) for label in parts.hostname.split("."))
     ):
