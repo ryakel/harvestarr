@@ -277,6 +277,13 @@ def test_cookies_come_from_their_folder_and_are_not_written_back(site, tmp_path,
         "file:///etc/passwd",
         "ytsearch:low tide",
         "",
+        # The host some HTTP clients read is evil.example.
+        "https://evil.example\\.youtube.com/@show",
+        # urlsplit drops these before checking, but they would be passed on.
+        "https://www.you\ttube.com/@show",
+        "https://www.youtube.com/@sh\now",
+        "https://www.youtube.com/@show two",
+        "https://www.youtube.com/@show\x00",
     ],
 )
 def test_other_addresses_are_refused(url):
